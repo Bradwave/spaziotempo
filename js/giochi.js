@@ -1,6 +1,6 @@
 // Something to try in each problem. GIOCHI[name](box, done) builds it; done() marks the problem as solved.
 const GIOCHI = (() => {
-    const RED = '#C22A12', BLUE = '#0F6CB8', INK = '#05080A', GREY = '#585B5F', LINE = '#DEE0E1', GREEN = '#2C7A3F';
+    const RED = 'var(--accent)', BLUE = 'var(--blue)', INK = 'var(--ink)', GREY = 'var(--muted)', GREEN = 'var(--good)', BLACK = '#05080A';
     const NS = 'http://www.w3.org/2000/svg';
     const num = (v, d = 1) => v.toFixed(d).replace('.', ',').replace('-', '−');
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -42,7 +42,7 @@ const GIOCHI = (() => {
     };
     const person = (parent, color, hat) => {
         const g = make('g', {}, parent);
-        make('path', { d: 'M-6 0V-13H6V0', fill: 'none', stroke: INK, 'stroke-width': 4 }, g);
+        make('path', { d: 'M-6 0V-13H6V0', fill: 'none', stroke: BLACK, 'stroke-width': 4 }, g);
         make('rect', { x: -9, y: -32, width: 18, height: 21, fill: color }, g);
         make('circle', { cy: -39, r: 7.5, fill: '#C98F62' }, g);
         const h = make('path', { d: 'M-8 -41a8 8 0 0 1 16 0h7v3H-8z', fill: hat || 'none' }, g);
@@ -62,12 +62,12 @@ const GIOCHI = (() => {
     function cubo(box) {
         const { svg, bar, drag } = frame(box, 'Apri il cubo', 'Due facce distese una accanto all’altra. Trascina il punto in cui la formichina passa dall’una all’altra.', 400, 180, '<span>strada: <output></output> cm</span>');
         const s = 110, x0 = 20, y0 = 35;
-        for (const i of [0, 1]) make('rect', { x: x0 + i * s, y: y0, width: s, height: s, fill: i ? '#7FA9AC' : '#A9D2E4', stroke: '#fff', 'stroke-width': 2 }, svg);
+        for (const i of [0, 1]) make('rect', { x: x0 + i * s, y: y0, width: s, height: s, class: 'faccia', fill: i ? '#7FA9AC' : '#A9D2E4', stroke: '#fff', 'stroke-width': 2 }, svg);
         const flat = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3 }, svg);
         const ant = (x, y) => { for (const [d, r] of [[-7, 4], [0, 3], [6, 3.6]]) make('circle', { cx: x + d, cy: y, r, fill: INK }, svg); };
         // the same path on the closed cube
         const Q = (x, y, z) => [262 + x * 7.2 + z * 4.6, 160 - y * 7.2 - z * 4];
-        const face = (p, fill) => make('path', { d: 'M' + p.map(v => Q(...v).map(n => n.toFixed(1)).join(' ')).join('L') + 'z', fill, stroke: '#fff', 'stroke-width': 1.5 }, svg);
+        const face = (p, fill) => make('path', { d: 'M' + p.map(v => Q(...v).map(n => n.toFixed(1)).join(' ')).join('L') + 'z', class: 'faccia', fill, stroke: '#fff', 'stroke-width': 1.5 }, svg);
         face([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], '#A9D2E4');
         face([[10, 0, 0], [10, 0, 10], [10, 10, 10], [10, 10, 0]], '#7FA9AC');
         face([[0, 10, 0], [10, 10, 0], [10, 10, 10], [0, 10, 10]], '#D9E1E8');
@@ -94,6 +94,7 @@ const GIOCHI = (() => {
     function soccorso(box) {
         const { svg, q, drag } = frame(box, 'Scegli dove tuffarti', 'Trascina il punto sulla riva, poi fai partire Nando.', 400, 250,
             '<button type="button" class="btn">Via!</button><span>corsa <output id="g1"></output> + nuoto <output id="g2"></output> = <output id="g3"></output> s</span>');
+        svg.classList.add('giorno');
         const X = x => 50 + x * 3, Y = y => 125 - y * 2.55;
         make('rect', { width: 400, height: 125, fill: '#7CCBD3' }, svg);
         make('rect', { y: 125, width: 400, height: 125, fill: '#EBCB85' }, svg);
@@ -136,6 +137,7 @@ const GIOCHI = (() => {
 
     function cappelli(box) {
         const { svg, bar } = frame(box, 'Gioca con loro', 'Le altre quattro persone seguono tutte la stessa strategia, quella giusta. Tu vedi i loro cappelli, non il tuo.', 400, 130, '<button type="button" class="btn" id="si">Passo avanti</button><button type="button" class="btn" id="no">Resto fermo</button><button type="button" class="btn" id="re" hidden>Ancora</button><span role="status"></span>');
+        svg.classList.add('giorno');
         make('rect', { width: 400, height: 130, fill: '#EBCB85' }, svg);
         const colors = ['#fff', '#E9862F', '#DBA3BE', '#8CCBD0', '#EDEFF0'];
         const folk = colors.map((c, i) => person(svg, c));
@@ -244,7 +246,7 @@ const GIOCHI = (() => {
         const { svg, q } = frame(box, 'Segui la luce', 'Quando una mucca salta, la sua immagine parte in tutte le direzioni alla velocità della luce. Chi la riceve, e quando?', 400, 190,
             '<button type="button" class="btn">Via!</button><input type="range" min="0" max="7" step="0.01" value="0" aria-label="Tempo in secondi"><span><output>0,0</output> s</span>');
         const X = i => 40 + i * 80, y = 110, colors = ['#F2AE34', '#C8202A', '#1B6FA8'];
-        make('rect', { width: 400, height: y + 2, fill: '#CFE8EE' }, svg);
+        make('rect', { width: 400, height: y + 2, class: 'cielo', fill: '#CFE8EE' }, svg);
         make('rect', { y: y + 2, width: 400, height: 30, fill: '#8DBB62' }, svg);
         make('path', { d: `M${X(0)} ${y - 18}H${X(4)}`, stroke: '#C9A227', 'stroke-width': 3 }, svg);
         const waves = colors.map(c => make('circle', { fill: 'none', stroke: c, 'stroke-width': 2.5 }, svg));
@@ -298,6 +300,7 @@ const GIOCHI = (() => {
     function tempo(box) {
         const { svg, q } = frame(box, 'L’orologio del castello', 'Muovi l’orologio avanti e indietro, e guarda chi c’è nel corridoio.', 400, 118,
             '<input type="range" min="0" max="10" step="0.1" value="0" aria-label="Ora del castello, in secondi"><span><output></output> s</span>');
+        svg.classList.add('giorno');
         const X = s => 20 + s * 18;
         make('rect', { width: 400, height: 92, fill: '#5B4A48' }, svg);
         for (let i = 0; i < 7; i++) make('path', { d: `M${22 + i * 56} 70V34a13 13 0 0 1 26 0v36z`, fill: '#8FA9B8' }, svg);
@@ -372,11 +375,11 @@ const GIOCHI = (() => {
         const { svg, q, bar } = frame(box, 'Un pianeta piccolissimo', 'Qui un chilometro è tanto. Sposta la partenza e guarda dove arriva l’orso.', 400, 250,
             '<span>nord</span><input type="range" min="0" max="2.6" step="0.005" value="1" aria-label="Partenza, da nord a sud"><span>sud</span><span role="status"></span>');
         const d = 0.45, R = 105, cx = 200, cy = 125;
-        make('circle', { cx, cy, r: R, fill: '#CFE8EE' }, svg);
+        make('circle', { cx, cy, r: R, class: 'faccia', fill: '#CFE8EE' }, svg);
         const net = make('path', { fill: 'none', stroke: '#9CC7D2', 'stroke-width': 1 }, svg);
         const legs = [RED, BLUE, GREEN].map(c => make('path', { fill: 'none', stroke: c, 'stroke-width': 4, 'stroke-linejoin': 'round' }, svg));
-        const from = make('circle', { r: 6, fill: INK }, svg), to = make('circle', { r: 6, fill: '#fff', stroke: INK, 'stroke-width': 2.5 }, svg);
-        const label = make('text', { style: 'font-size:14px;font-weight:700;fill:#05080A' }, svg);
+        const from = make('circle', { r: 6, fill: INK }, svg), to = make('circle', { r: 6, fill: 'var(--bg)', stroke: INK, 'stroke-width': 2.5 }, svg);
+        const label = make('text', { style: 'font-size:14px;font-weight:700;fill:var(--ink)' }, svg);
         label.textContent = 'P';
         const say = bar.querySelector('[role=status]');
         const go = () => {
@@ -484,7 +487,7 @@ const GIOCHI = (() => {
         const { svg, at, bar } = frame(box, 'Percorri la città', 'Parti dal primo semaforo e trascina lungo le strade.', 400, 400,
             '<span>strada percorsa: <output></output> m</span><button type="button" class="btn">Da capo</button>');
         const X = x => 34 + x * 35, Y = y => 366 - y * 35, start = [2, 2];
-        make('path', { d: [...Array(11)].map((_, i) => `M${X(i)} ${Y(-0.35)}V${Y(10.35)}M${X(-0.35)} ${Y(i)}H${X(10.35)}`).join(''), stroke: '#C9CCCF', 'stroke-width': 11 }, svg);
+        make('path', { d: [...Array(11)].map((_, i) => `M${X(i)} ${Y(-0.35)}V${Y(10.35)}M${X(-0.35)} ${Y(i)}H${X(10.35)}`).join(''), stroke: 'var(--thumb)', 'stroke-width': 11, opacity: 0.65 }, svg);
         for (let i = 0; i <= 10; i++) { make('text', { x: X(i), y: 395, 'text-anchor': 'middle' }, svg).textContent = i; if (i) make('text', { x: 10, y: Y(i) + 4, 'text-anchor': 'middle' }, svg).textContent = i; }
         const line = make('polyline', { fill: 'none', stroke: RED, 'stroke-width': 5, 'stroke-linejoin': 'round' }, svg);
         for (const [x, y] of [[2, 2], [8, 4]]) {
@@ -588,7 +591,7 @@ const GIOCHI = (() => {
             for (const t of tri) {
                 const a = angles(all, t), i = a.findIndex(v => v >= 89.95);
                 if (i < 0) good++;
-                make('path', { d: 'M' + t.map(k => all[k].join(' ')).join('L') + 'z', fill: i < 0 ? '#CFE6C8' : '#FBE3DB', stroke: INK, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, faces);
+                make('path', { d: 'M' + t.map(k => all[k].join(' ')).join('L') + 'z', fill: i < 0 ? 'var(--acute)' : 'var(--obtuse)', stroke: INK, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, faces);
                 if (i >= 0) {
                     const v = all[t[i]], m = t.reduce((s, k) => [s[0] + all[k][0] / 3, s[1] + all[k][1] / 3], [0, 0]), L = Math.hypot(m[0] - v[0], m[1] - v[1]) || 1, r = Math.min(13, L * 0.6);
                     make('circle', { cx: v[0] + (m[0] - v[0]) / L * r, cy: v[1] + (m[1] - v[1]) / L * r, r: 3, fill: RED }, faces);

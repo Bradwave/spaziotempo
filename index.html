@@ -12,6 +12,10 @@
     <link rel="icon" type="image/svg+xml" href="imgs/favicon.svg">
     <link rel="preload" as="image" href="imgs/disegno.webp">
     <link rel="stylesheet" href="css/style.css">
+    <script>
+        // The choice is shared with the other pages of bradwave.github.io; without one, it is day
+        try { if (localStorage.getItem('bradwave-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) { }
+    </script>
 </head>
 
 <body>
@@ -28,6 +32,8 @@
                 <symbol id="i-meno" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
                 <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" stroke-width="2.4"/></symbol>
                 <symbol id="i-via" viewBox="0 0 24 24"><path d="M8 5.5l10 6.5-10 6.5z" fill="currentColor"/></symbol>
+                <symbol id="i-luna" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+                <symbol id="i-sole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></symbol>
             </g>
         </defs>
     </svg>
@@ -37,8 +43,9 @@
         <h1>SpazioTempo</h1>
         <nav><a href="https://bradwave.github.io/">bradwave.github.io</a></nav>
         <button type="button" class="icon-btn" id="b-caso" title="Portami in un posto a caso" aria-label="Portami in un posto a caso"><svg class="ic"><use href="#i-caso"/></svg></button>
-        <button type="button" class="icon-btn" id="b-tutto" title="Tutta la mappa" aria-label="Tutta la mappa"><svg class="ic"><use href="#i-tutto"/></svg></button>
-        <button type="button" class="text-btn" id="b-taccuino" aria-expanded="false"><svg class="ic"><use href="#i-taccuino"/></svg><span>Taccuino</span></button>
+        <button type="button" class="icon-btn" id="b-tutto" title="Il disegno intero" aria-label="Il disegno intero" aria-pressed="false"><svg class="ic"><use href="#i-tutto"/></svg></button>
+        <button type="button" class="icon-btn" id="b-notte" title="Giorno o notte" aria-label="Giorno o notte"><svg class="ic moon"><use href="#i-luna"/></svg><svg class="ic sun"><use href="#i-sole"/></svg></button>
+        <button type="button" class="text-btn" id="b-taccuino" title="Taccuino" aria-expanded="false"><svg class="ic"><use href="#i-taccuino"/></svg><span>Taccuino</span></button>
     </header>
 
     <main id="scena" tabindex="0" aria-label="Mappa illustrata. Trascina per spostarti, usa più e meno per lo zoom.">

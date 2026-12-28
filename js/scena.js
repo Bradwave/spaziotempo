@@ -13,6 +13,9 @@ const Scena = (() => {
     const cam = { x: W / 2, y: H / 2, z: 0.3 };
     let view = { w: 1, h: 1, dpr: 1, right: 0, bottom: 0 };
     let flight = null;
+    let night = 0, dark = false;    // how much night there is now, and where it is going
+    let whole = false;              // the whole drawing in view, with margins
+    let paper = [1, 1, 1];
     const glide = { x: 0, y: 0 };
     const focus = { x: 0, y: 0, r: 300, on: false, a: 0 };
     const events = {};
@@ -141,8 +144,10 @@ const Scena = (() => {
     const frag = `#version 300 es
     precision highp float;
     in vec2 v; out vec4 o;
-    uniform sampler2D img, zone, flow;
-    uniform float T, flash, glow, hue;
+    uniform sampler2D img, zone, flow, luci;
+    uniform float T, flash, glow, hue, night;
+    uniform vec4 lamp[8];  // x, y, reach, strength
+    uniform vec3 tone[8];
     uniform vec4 focus; // x, y, radius, amount
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -183,11 +188,37 @@ const Scena = (() => {
             c = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a));
             c = max(c, 0.);
         }
+        if (night > 0.) {
+            vec2 u = v / S;
+            vec3 l = texture(luci, u).rgb;
+            float own = textureLod(luci, u, 0.).b;  // every window has its own moment
+            vec3 halo = textureLod(luci, u, 3.).rgb * .25 + textureLod(luci, u, 4.5).rgb * .45 + textureLod(luci, u, 6.).rgb * .7;
+            float sky = m.b * smoothstep(.06, .2, c.b - c.r);
+            vec3 pale = mix(vec3(dot(c, vec3(.3, .55, .15))), c, .86);
+            vec3 k = pale * mix(vec3(.28, .35, .56), vec3(.1, .17, .38) + .08 * (v.y / 500.), sky) + vec3(.004, .01, .03);
+            k += m.r * smoothstep(.9, .96, w) * vec3(.16, .2, .26);
+            vec3 shine = vec3(1., .62, .27) * halo.r * 1.5 + vec3(.3, .85, 1.) * halo.g * 1.1;
+            for (int i = 0; i < 8; i++) {
+                vec2 a = (v - lamp[i].xy) / lamp[i].z;
+                shine += tone[i] * lamp[i].w * exp(-dot(a, a));
+            }
+            k += (c + .06) * shine;
+            float on = step(.25 + .7 * own, night) * step(.1, sin(T * .13 + own * 90.) * .5 + .5);
+            k = mix(k, vec3(1., .8, .4) * (.82 + .22 * noise(v * .06)), l.r * on);
+            k = mix(k, vec3(.62, .95, 1.) * (.78 + .2 * sin(T * .9 + v.x * .02)), l.g * .8);
+            // stars
+            vec2 g = v / 44., cell = floor(g);
+            float h = hash(cell);
+            vec2 at = vec2(hash(cell + 7.), hash(cell + 19.)) * .7 + .15;
+            float star = smoothstep(1., .3, length(g - at) * 44. / (1.4 + 2.6 * h * h)) * step(.45, h);
+            k += sky * star * (.65 + .35 * sin(T * (1. + h * 2.) + h * 60.));
+            c = mix(c, k, night);
+        }
         c += flash * vec3(.5, .55, .6) * exp(-dot(v - vec2(180, 60), v - vec2(180, 60)) / 160000.);
         c += glow * vec3(.5, .16, .02) * exp(-dot(v - vec2(1975, 150), v - vec2(1975, 150)) / 30000.);
         // the chosen place stays in full colour
         float out_ = smoothstep(.95, 1.35, length((v - focus.xy) / focus.z)) * focus.w;
-        c = mix(c, mix(vec3(dot(c, vec3(.3, .55, .15))), vec3(1), .45), out_ * .62);
+        c = mix(c, mix(vec3(dot(c, vec3(.3, .55, .15))), mix(vec3(1), vec3(.03, .05, .1), night), .45), out_ * .62);
         o = vec4(c, 1);
     }`;
 
@@ -214,9 +245,10 @@ const Scena = (() => {
     }
 
     async function init() {
-        const [img, zone, flow] = await Promise.all(['disegno', 'zone', 'correnti'].map(n => load(`imgs/${n}.webp`)));
+        const [img, zone, flow, luci] = await Promise.all(['disegno', 'zone', 'correnti', 'luci'].map(n => load(`imgs/${n}.webp`)));
         sprites.src = 'imgs/figure.webp';
         await sprites.decode();
+        darken();
         gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false });
         if (!gl) throw new Error('WebGL 2 missing');
         prog = gl.createProgram();
@@ -225,8 +257,7 @@ const Scena = (() => {
         gl.linkProgram(prog);
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
         gl.useProgram(prog);
-        gl.clearColor(0.85, 0.75, 0.5, 1);
-        for (const n of ['A', 'B', 'C', 'cam', 'res', 'T', 'flash', 'glow', 'hue', 'focus', 'img', 'zone', 'flow']) U[n] = gl.getUniformLocation(prog, n);
+        for (const n of ['A', 'B', 'C', 'cam', 'res', 'T', 'flash', 'glow', 'hue', 'focus', 'img', 'zone', 'flow', 'luci', 'night', 'lamp', 'tone']) U[n] = gl.getUniformLocation(prog, n);
 
         const step = 12, nx = W / step, ny = H / step, pos = [], idx = [];
         for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) pos.push(x * step, y * step);
@@ -248,6 +279,8 @@ const Scena = (() => {
         gl.uniform1i(U.img, 0);
         gl.uniform1i(U.zone, 1);
         gl.uniform1i(U.flow, 2);
+        texture(3, luci, true);
+        gl.uniform1i(U.luci, 3);
 
         const A = [], C = [];
         for (const n of names) {
@@ -260,11 +293,35 @@ const Scena = (() => {
         ready = true;
     }
 
+    // Lights that move or flicker: x, y, reach, strength, colour
+    const beside = (n, d) => where[n] ? [where[n][0] + cos(heading[n]) * d, where[n][1] + sin(heading[n]) * d] : [0, 0];
+    function lamps() {
+        const f = since('fuoco', 3) < 0 ? 0 : 0.8, e = since('vulcano', 6), c = since('tempo', 3), z = since('razzo', 6), p = pulse();
+        const spark = p > 0 && p < 1 ? along(wire, p) : null, blink = sin(T * 9) * 0.1 + sin(T * 23) * 0.06;
+        return [
+            [2355, 900, 150, 1.5 + blink * 2 + f, 1, 0.5, 0.18],
+            [1975, 150, 150, 0.7 + 0.25 * sin(T * 2.3) + (e < 0 ? 0 : 2 * (1 - e / 6)), 1, 0.32, 0.1],
+            [...beside('auto', 85), 75, where.auto ? 1.5 : 0, 1, 0.9, 0.6],
+            [...beside('blu', 62), 60, where.blu ? 1.5 : 0, 1, 0.9, 0.6],
+            [2285, 300, 95, 1.1 + 0.3 * sin(T * 3), 0.5, 1, 0.8],
+            [405, 530, 90, 1 + 0.3 * sin(T * 2.2) + (c < 0 ? 0 : 1), 1, 0.35, 0.8],
+            [3777, 230, 150, z < 0 ? 0 : 2.2 * (1 - z / 6), 1, 0.7, 0.4],
+            [...(spark || [0, 0]), 90, spark ? 1.7 : 0, 1, 0.92, 0.45]
+        ];
+    }
+
     const motion = new Float32Array(N * 4);
     function drawMap() {
         names.forEach((n, i) => motion.set(actors[n][7](), i * 4));
         gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.clearColor(...paper, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(U.night, night);
+        if (night > 0) {
+            const l = lamps();
+            gl.uniform4fv(U.lamp, l.flatMap(a => a.slice(0, 4)));
+            gl.uniform3fv(U.tone, l.flatMap(a => a.slice(4)));
+        }
         gl.uniform4fv(U.B, motion);
         gl.uniform4f(U.cam, view.w / 2 - cam.x * cam.z, view.h / 2 - cam.y * cam.z, cam.z, 0);
         gl.uniform2f(U.res, view.w, view.h);
@@ -283,6 +340,55 @@ const Scena = (() => {
 
     const cells = { auto: [0, 0, 109, 84], blu: [109, 0, 65, 54], aereo: [174, 0, 84, 56], strega: [258, 0, 98, 101], gabbiano: [356, 0, 79, 94], ufo: [435, 0, 125, 77], razzo: [560, 0, 91, 160] };
     const where = {};   // where each traveller is now, to be able to click it
+    const heading = { auto: PI, blu: 0 };
+
+    // At night what is not a light takes the colours of the night
+    const DIM = [0.36, 0.43, 0.64], shades = {};
+    function shade(color) {
+        const k = Math.round(night * 16);
+        if (!k) return color;
+        const key = color + k;
+        if (!shades[key]) {
+            const h = color.length === 4 ? color.replace(/[0-9a-f]/gi, '$&$&') : color, n = parseInt(h.slice(1), 16);
+            shades[key] = `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v * mix(1, DIM[i], k / 16))).join()})`;
+        }
+        return shades[key];
+    }
+    const nightSprites = document.createElement('canvas');
+    function darken() {
+        const c = nightSprites.getContext('2d');
+        nightSprites.width = sprites.naturalWidth;
+        nightSprites.height = sprites.naturalHeight;
+        c.drawImage(sprites, 0, 0);
+        c.globalCompositeOperation = 'multiply';
+        c.fillStyle = `rgb(${DIM.map(v => Math.round(v * 280)).join()})`;
+        c.fillRect(0, 0, nightSprites.width, nightSprites.height);
+        c.globalCompositeOperation = 'destination-in';
+        c.drawImage(sprites, 0, 0);
+    }
+    function cut(u, v, w, h, x, y) {
+        ctx.drawImage(sprites, u, v, w, h, x, y, w, h);
+        if (!night) return;
+        ctx.globalAlpha = night;
+        ctx.drawImage(nightSprites, u, v, w, h, x, y, w, h);
+        ctx.globalAlpha = 1;
+    }
+    function headlights(x, y, a, size) {
+        if (!night) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = night * 0.5;
+        ctx.translate(x, y);
+        ctx.rotate(a);
+        const g = ctx.createLinearGradient(0, 0, size, 0);
+        g.addColorStop(0, '#ffe9a8');
+        g.addColorStop(1, '#ffe9a800');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        polygon(0, -5, size, -size * 0.3, size, size * 0.3, 0, 5);
+        ctx.fill();
+        ctx.restore();
+    }
 
     function sprite(name, x, y, turn = 0, sx = 1, sy = 1) {
         const [u, v, w, h] = cells[name];
@@ -290,7 +396,7 @@ const Scena = (() => {
         ctx.translate(x, y);
         ctx.rotate(turn);
         ctx.scale(sx, sy);
-        ctx.drawImage(sprites, u, v, w, h, -w / 2, -h / 2, w, h);
+        cut(u, v, w, h, -w / 2, -h / 2);
         ctx.restore();
         where[name] = [x, y];
     }
@@ -324,10 +430,10 @@ const Scena = (() => {
             s -= d[i];
         }
     }
-    function puff(x, y, r, color, alpha) {
+    function puff(x, y, r, color, alpha, light) {
         if (alpha <= 0 || r <= 0) return;
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = color;
+        ctx.fillStyle = light ? color : shade(color);
         ctx.beginPath();
         ctx.arc(x, y, r, 0, 7);
         ctx.fill();
@@ -359,6 +465,8 @@ const Scena = (() => {
             ctx.ellipse(x + 14, y + 22, 46, 14, 0.4 + turn, 0, 7);
             ctx.fill();
             ctx.globalAlpha = 1;
+            heading.auto = a;
+            headlights(x + cos(a) * 44, y + sin(a) * 44 + 6, a, 150);
             sprite('auto', x, y - 4 + up, turn);
         });
     }
@@ -377,14 +485,16 @@ const Scena = (() => {
             ctx.ellipse(x + 12, y + 14, 32, 10, -0.5, 0, 7);
             ctx.fill();
             ctx.globalAlpha = 1;
+            heading.blu = a;
+            headlights(x + cos(a) * 30, y + sin(a) * 30 + 4, a, 120);
             sprite('blu', x, y - 3 + hop('blu', 16), clamp(a + 0.53, -0.2, 0.9) * 0.8);
         });
         else where.blu = null;
         // traffic light
         const on = c > 12.6 && c < 20 ? 2 : c >= 20 && c < 21.5 ? 1 : 0;
         [[2969.5, 815, '#ff3b24'], [2969, 824.5, '#ffd23c'], [2968.5, 832.5, '#7dea3f']].forEach(([X, Y, color], i) => {
-            puff(X, Y, 4.6, i === on ? color : '#26282a', i === on ? 1 : 0.62);
-            if (i === on) puff(X, Y, 11, color, 0.25);
+            puff(X, Y, 4.6, i === on ? color : '#26282a', i === on ? 1 : 0.62, i === on);
+            if (i === on) puff(X, Y, 11 + night * 3, color, 0.25, true);
         });
     }
 
@@ -439,14 +549,14 @@ const Scena = (() => {
         ctx.rotate(a);
         ctx.scale(1, flap);
         ctx.rotate(0.36);
-        ctx.drawImage(sprites, 356, 0, 79, 94, -39, -47, 79, 94);
+        cut(356, 0, 79, 94, -39, -47);
         ctx.restore();
         where.gabbiano = [x, y];
     }
 
     function ufo() {
         // beam
-        ctx.globalAlpha = 0.1 + 0.1 * sin(T * 3);
+        ctx.globalAlpha = 0.1 + 0.1 * sin(T * 3) + night * 0.12;
         ctx.fillStyle = '#c9fff0';
         ctx.beginPath();
         polygon(2302, 105, 2344, 105, 2352, 330, 2215, 322);
@@ -462,7 +572,7 @@ const Scena = (() => {
             if (t >= 2 && t <= 3) x = -500;
         }
         sprite('ufo', x, y, a);
-        for (let i = 0; i < 5; i++) puff(x - 40 + i * 21, y + 20 + sin(i / 4 * PI) * 9, 3, i === mod(Math.floor(T * 5), 5) ? '#fff9b0' : '#d7f070', i === mod(Math.floor(T * 5), 5) ? 1 : 0);
+        for (let i = 0; i < 5; i++) puff(x - 40 + i * 21, y + 20 + sin(i / 4 * PI) * 9, 3, i === mod(Math.floor(T * 5), 5) ? '#fff9b0' : '#d7f070', i === mod(Math.floor(T * 5), 5) ? 1 : night * 0.7, true);
     }
 
     function rocket() {
@@ -472,7 +582,7 @@ const Scena = (() => {
         x += sin(T * 31) * (t >= 0 && f < 1 ? 2.2 : 0.7);
         y -= f * 520;
         if (t >= 0 && f > 0 && f < 1) {
-            ctx.fillStyle = '#f3ead8';
+            ctx.fillStyle = '#f3ead8';     // the trail is lit by the flame
             ctx.beginPath();
             polygon(x - 22, y + 62, x + 22, y + 62, 3802, 190, 3752, 190);
             ctx.fill();
@@ -491,12 +601,12 @@ const Scena = (() => {
         stream(9, 5, (k, a, b) => puff(1975 + (a - 0.5) * (30 + k * 120), 130 - k * 190, 12 + k * 34, b > 0.5 ? '#b9bcb4' : '#9a9f98', Math.min(k * 5, 1 - k) * 0.6));
         stream(e < 0 ? 9 : 46, e < 0 ? 1.8 : 1.5, (k, a, b) => {
             const p = e < 0 ? 1 : 2.6;
-            puff(1975 + (a - 0.5) * 130 * p * k + (a - 0.5) * 40, 150 - (k * 150 * (0.5 + b) - k * k * 170) * p, 2.5 + b * 4 * (e < 0 ? 1 : 1.5), b > 0.6 ? '#ffb52e' : '#f05a28', 1 - k * k);
+            puff(1975 + (a - 0.5) * 130 * p * k + (a - 0.5) * 40, 150 - (k * 150 * (0.5 + b) - k * k * 170) * p, 2.5 + b * 4 * (e < 0 ? 1 : 1.5), b > 0.6 ? '#ffb52e' : '#f05a28', 1 - k * k, true);
         });
         // houses and camp fire
         stream(4, 4, (k, a) => puff(1816 + k * 40 + a * 8, 706 - k * 80, 6 + k * 11, '#dfe0da', Math.min(k * 6, 1 - k) * 0.75));
         stream(5, 3.6, (k, a) => puff(2350 + sin(k * 6 + a * 6) * 9, 868 - k * 110, 7 + k * 14, '#e3e4df', Math.min(k * 6, 1 - k) * 0.7));
-        stream(since('fuoco', 3) < 0 ? 6 : 26, 1.3, (k, a, b) => puff(2355 + (a - 0.5) * 60 * (0.3 + k), 905 - k * (60 + b * 60), 2.6, b > 0.5 ? '#ffd34a' : '#ff7a2c', 1 - k));
+        stream(since('fuoco', 3) < 0 ? 6 : 26, 1.3, (k, a, b) => puff(2355 + (a - 0.5) * 60 * (0.3 + k), 905 - k * (60 + b * 60), 2.6, b > 0.5 ? '#ffd34a' : '#ff7a2c', 1 - k, true));
         // stars
         [[84, 17], [185, 37], [289, 10], [2705, 42], [2660, 132], [2753, 95], [2880, 80]].forEach(([x, y], i) => {
             const s = Math.pow(Math.max(0, sin(T * 1.6 + i * 1.9)), 3) * 19;
@@ -522,7 +632,7 @@ const Scena = (() => {
         ctx.beginPath();
         polygon(3845, 0, 4200, 0, 4200, 325, 4060, 300, 3960, 330, 3900, 200, 3850, 120);
         ctx.clip();
-        ctx.strokeStyle = '#d5e8ee';
+        ctx.strokeStyle = shade('#d5e8ee');
         ctx.lineCap = 'round';
         ctx.lineWidth = 3.4;
         ctx.globalAlpha = 0.7;
@@ -535,12 +645,12 @@ const Scena = (() => {
         ctx.stroke();
         ctx.restore();
         // magic of the clock
-        stream(since('tempo', 3) < 0 ? 4 : 22, 2.4, (k, a, c) => puff(405 + cos(a * 7 + k * 3) * (30 + k * 60), 530 + sin(a * 7 + k * 3) * (30 + k * 60), 3.5 * (1 - k) + 1, c > 0.5 ? '#ff8fd0' : '#ffd6ef', 1 - k));
+        stream(since('tempo', 3) < 0 ? 4 : 22, 2.4, (k, a, c) => puff(405 + cos(a * 7 + k * 3) * (30 + k * 60), 530 + sin(a * 7 + k * 3) * (30 + k * 60), 3.5 * (1 - k) + 1, c > 0.5 ? '#ff8fd0' : '#ffd6ef', 1 - k, true));
         // rings around what floats
         [[1905, 2028, 40], [1148, 1692, 24], [682, 1196, 40], [112, 1782, 30], [1262, 1728, 34]].forEach(([x, y, r], i) => {
             const k = mod(T * 0.45 + i * 0.31, 1);
             ctx.globalAlpha = (1 - k) * 0.7;
-            ctx.strokeStyle = '#dff4f6';
+            ctx.strokeStyle = shade('#dff4f6');
             ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.ellipse(x, y, r * (0.7 + k), r * 0.42 * (0.7 + k), 0, 0, 7);
@@ -551,9 +661,9 @@ const Scena = (() => {
         const p = pulse();
         if (p > 0 && p < 1) {
             const [x, y] = along(wire, p);
-            for (let i = 0; i < 6; i++) puff(x + sin(T * 40 + i * 2) * 13, y + cos(T * 33 + i * 3) * 13, 3, '#fff3a0', 1);
-            puff(x, y, 18, '#ffe24a', 0.45);
-            puff(x, y, 7, '#fffbe0', 1);
+            for (let i = 0; i < 6; i++) puff(x + sin(T * 40 + i * 2) * 13, y + cos(T * 33 + i * 3) * 13, 3, '#fff3a0', 1, true);
+            puff(x, y, 18, '#ffe24a', 0.45, true);
+            puff(x, y, 7, '#fffbe0', 1, true);
         }
         // a fish where the sea is touched
         for (const n of ['pesce']) {
@@ -563,12 +673,12 @@ const Scena = (() => {
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(mix(-1, 1, k));
-            ctx.fillStyle = '#f0672b';
+            ctx.fillStyle = shade('#f0672b');
             ctx.beginPath();
             ctx.ellipse(0, 0, 24, 11, 0, 0, 7);
             ctx.moveTo(-18, 0); ctx.lineTo(-38, -13); ctx.lineTo(-33, 0); ctx.lineTo(-38, 13);
             ctx.fill();
-            ctx.fillStyle = '#f9ece0';
+            ctx.fillStyle = shade('#f9ece0');
             ctx.beginPath();
             ctx.ellipse(-2, 0, 3.5, 10, 0, 0, 7);
             ctx.fill();
@@ -577,6 +687,47 @@ const Scena = (() => {
         }
     }
     let fish = null;
+
+    // Only at night: the moon, a shooting star, fireflies
+    const meadows = [[3330, 1650, 330, 150], [1500, 1215, 170, 60], [880, 480, 150, 80], [2100, 560, 260, 110], [2620, 1560, 260, 130], [3000, 1960, 260, 90]];
+    function nightLife() {
+        if (!night) return;
+        const x = 1568, y = 52, g = ctx.createRadialGradient(x, y, 20, x, y, 120);
+        g.addColorStop(0, '#fff4cf55');
+        g.addColorStop(1, '#fff4cf00');
+        ctx.globalAlpha = night;
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 120, y - 120, 240, 240);
+        ctx.fillStyle = '#fff4cf';
+        ctx.beginPath();
+        ctx.arc(x, y, 30, PI * 0.36, PI * 1.64);
+        ctx.arc(x + 15, y, 24.4, PI * 1.57, PI * 0.43, true);
+        ctx.fill();
+        const k = mod(T, 13) / 0.9;
+        if (k < 1) {
+            const n = Math.floor(T / 13), u = 1150 + rnd(n) * 1500 + k * 330, v = 20 + rnd(n + 5) * 70 + k * 80;
+            const t = ctx.createLinearGradient(u - 130, v - 32, u, v);
+            t.addColorStop(0, '#ffffff00');
+            t.addColorStop(1, '#ffffff');
+            ctx.globalAlpha = night * sin(k * PI);
+            ctx.strokeStyle = t;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(u - 130, v - 32);
+            ctx.lineTo(u, v);
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        for (let i = 0; i < 60; i++) {
+            const m = meadows[i % meadows.length], a = rnd(i) * 7, b = rnd(i + 31) * 7;
+            const u = m[0] + sin(T * 0.11 * (1 + rnd(i + 3)) + a) * m[2] * 0.7 + sin(T * 0.5 + b) * m[2] * 0.2;
+            const v = m[1] + cos(T * 0.13 * (1 + rnd(i + 8)) + b) * m[3] * 0.7 + sin(T * 0.8 + a) * m[3] * 0.2;
+            const s = Math.max(0, sin(T * (0.9 + rnd(i + 12)) + a)) * night;
+            puff(u, v, 13, '#d8ff7a', s * 0.2, true);
+            puff(u, v, 3.4, '#f0ffb0', s, true);
+        }
+    }
 
     function drawRings(dt) {
         for (let i = rings.length - 1; i >= 0; i--) {
@@ -600,6 +751,11 @@ const Scena = (() => {
         ctx.clearRect(0, 0, over.width, over.height);
         const k = cam.z * s;
         ctx.setTransform(k, 0, 0, k, (view.w / 2 - cam.x * cam.z) * s, (view.h / 2 - cam.y * cam.z) * s);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.clip();
+        nightLife();
         particles();
         rocket();
         redCar();
@@ -609,15 +765,16 @@ const Scena = (() => {
         ufo();
         gull();
         drawRings(dt);
+        ctx.restore();
     }
 
     /* ---- Moving around ---- */
 
-    const minZoom = () => Math.max(view.w / W, view.h / H);
+    const minZoom = () => whole ? Math.min(view.w / W, view.h / H) * 0.97 : Math.max(view.w / W, view.h / H);
     const maxZoom = () => Math.max(1.6, minZoom() * 2);
     // The part of the map under the open sheet may be empty
-    function keepInside() {
-        cam.z = clamp(cam.z, minZoom(), maxZoom());
+    function keepInside(least = minZoom()) {
+        cam.z = clamp(cam.z, least, maxZoom());
         const hw = view.w / 2 / cam.z, hh = view.h / 2 / cam.z;
         cam.x = clamp(cam.x, Math.min(hw, W / 2), Math.max(W - hw + view.right / cam.z, W / 2));
         cam.y = clamp(cam.y, Math.min(hh, H / 2), Math.max(H - hh + view.bottom / cam.z, H / 2));
@@ -640,8 +797,8 @@ const Scena = (() => {
         const z = clamp(Math.min(fw, fh) / size, minZoom(), maxZoom());
         const to = { x: x + view.right / 2 / z, y: y + view.bottom / 2 / z, z };
         const hw = view.w / 2 / z, hh = view.h / 2 / z;
-        to.x = clamp(to.x, hw, Math.max(hw, W - hw + view.right / z));
-        to.y = clamp(to.y, hh, Math.max(hh, H - hh + view.bottom / z));
+        to.x = clamp(to.x, Math.min(hw, W / 2), Math.max(W - hw + view.right / z, W / 2));
+        to.y = clamp(to.y, Math.min(hh, H / 2), Math.max(H - hh + view.bottom / z, H / 2));
         glide.x = glide.y = 0;
         if (calm) { Object.assign(cam, to); flight = null; return; }
         flight = { from: { ...cam }, to, t: 0, time, dip: clamp(Math.hypot(to.x - cam.x, to.y - cam.y) / 4200, 0, 0.45) };
@@ -654,7 +811,7 @@ const Scena = (() => {
             cam.z = Math.exp(mix(Math.log(from.z), Math.log(to.z), k)) * (1 - dip * sin(k * PI));
             cam.x = mix(from.x, to.x, k);
             cam.y = mix(from.y, to.y, k);
-            keepInside();
+            keepInside(Math.min(from.z, minZoom()));
             if (flight.t >= 1) flight = null;
         } else if (Math.hypot(glide.x, glide.y) > 4) {
             cam.x += glide.x * dt;
@@ -787,6 +944,7 @@ const Scena = (() => {
         const dt = Math.min(0.05, (now - before) / 1000);
         before = now;
         T += dt * speed;
+        night = calm ? +dark : clamp(night + (dark ? dt : -dt) / 1.6, 0, 1);
         moveCamera(dt);
         if (ready) {
             drawMap();
@@ -803,7 +961,8 @@ const Scena = (() => {
         W, H, cam, view, focus, calm, flyTo, toScreen, ring, start, zoomAt, minZoom,
         ready: init().then(() => { stage.classList.add('pronta'); }),
         run: () => requestAnimationFrame(t => { before = t; frame(t); }),
-        whole: () => flyTo(W / 2, H / 2, 1e6),
+        whole: (margins = false) => { whole = margins; flyTo(W / 2, H / 2, 1e6, 0.7); },
+        night: (on, rgb, now) => { dark = on; paper = rgb; if (now) night = +on; },
         eachFrame: f => afterFrame.push(f),
         onTouch: f => listeners.push(f),
         set onTap(f) { onTap = f; },

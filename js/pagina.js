@@ -83,6 +83,7 @@
     function show(id) {
         const i = PROBLEMI.findIndex(p => p.id === id), p = PROBLEMI[i];
         if (!p) return;
+        if (framed) frame(false);
         if (stopToy) stopToy();
         stopToy = null;
         open = id;
@@ -201,6 +202,7 @@
     }
 
     function notebook() {
+        if (framed) frame(false);
         if (stopToy) stopToy();
         stopToy = null;
         open = 'taccuino';
@@ -320,7 +322,30 @@
     /* ---- Buttons and keys ---- */
 
     $('b-taccuino').addEventListener('click', () => open === 'taccuino' ? close() : notebook());
-    $('b-tutto').addEventListener('click', () => { if (open) close(); Scena.whole(); });
+    $('b-tutto').addEventListener('click', () => frame(!framed));
+
+    // The whole drawing, without signs and controls
+    let framed = false;
+    function frame(on) {
+        if (on && open) close();
+        framed = on;
+        document.body.classList.toggle('quadro', on);
+        $('b-tutto').setAttribute('aria-pressed', on);
+        Scena.whole(on);
+    }
+
+    // Day and night
+    function light(now) {
+        const root = document.documentElement, c = getComputedStyle(root).getPropertyValue('--bg').trim();
+        Scena.night(root.dataset.theme === 'dark', [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), now);
+    }
+    $('b-notte').addEventListener('click', () => {
+        const root = document.documentElement;
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('bradwave-theme', root.dataset.theme); } catch (e) { }
+        light();
+    });
+    light(true);
     $('b-piu').addEventListener('click', () => zoom(1.5));
     $('b-meno').addEventListener('click', () => zoom(1 / 1.5));
     function zoom(k) {
@@ -331,6 +356,7 @@
     const places = [[1980, 200, 560], [3776, 200, 620], [445, 1475, 700], [1335, 1900, 620], [3100, 900, 900], [330, 400, 800], [3945, 1090, 640], [2355, 960, 620], [650, 1650, 1100], [2328, 150, 480], [3850, 760, 800], [1150, 380, 560], [1900, 940, 700], [2920, 1900, 620], [1800, 1500, 620]];
     let last = -1;
     $('b-caso').addEventListener('click', () => {
+        if (framed) frame(false);
         if (open && open !== 'taccuino') close();
         let i;
         do i = Math.floor(Math.random() * places.length); while (i === last);
@@ -339,6 +365,7 @@
     });
     addEventListener('keydown', e => {
         if (e.key === 'Escape' && open) return close();
+        if (e.key === 'Escape' && framed) return frame(false);
         if (e.target.closest('input') || e.metaKey || e.ctrlKey || e.altKey) return;
         const c = Scena.cam, d = 160 / c.z;
         const go = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];

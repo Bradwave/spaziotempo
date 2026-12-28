@@ -35,8 +35,35 @@
     --blue: #0F6CB8;
     --thumb: #A9ADB2;
     --mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
+    --on-accent: #FFFFFF;
+    --sign: #C22A12;
+    --sign-ink: #05080A;
+    --acute: #CFE6C8;
+    --obtuse: #FBE3DB;
+    --moon: block;
+    --sun: none;
     --bar: 2.75rem;
     --sheet: 27rem;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #111315;
+    --border: #2A2E33;
+    --muted: #9BA0A6;
+    --text: #E6E8EB;
+    --ink: #FFFFFF;
+    --accent: #FF5F47;
+    --accent-wash: #33150F;
+    --good: #7CC98B;
+    --good-wash: #14281A;
+    --blue: #5FAAF0;
+    --thumb: #565C64;
+    --on-accent: #111315;
+    --acute: #1F3D27;
+    --obtuse: #46211A;
+    --moon: none;
+    --sun: block;
 }
 
 * {
@@ -191,6 +218,20 @@ a {
     color: var(--accent);
 }
 
+.icon-btn[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
+.moon {
+    display: var(--moon);
+}
+
+.sun {
+    display: var(--sun);
+}
+
 /* ---- Map ---- */
 
 #scena {
@@ -230,6 +271,25 @@ a {
     display: none;
 }
 
+[data-theme="dark"] #scena {
+    background-color: #35457A;
+    background-blend-mode: multiply;
+}
+
+/* The whole drawing, with nothing on top */
+.quadro .segnavia,
+.quadro .hud:not(#avviso) {
+    display: none;
+}
+
+.quadro #scena {
+    background-color: var(--bg);
+}
+
+[data-theme="dark"] .quadro #scena.senza-gl {
+    background-color: #35457A;
+}
+
 /* Markers like the red and white trail signs painted on the rocks */
 .segnavia {
     position: absolute;
@@ -240,9 +300,9 @@ a {
     margin: -0.78rem 0 0 -1rem;
     padding: 0;
     border: 0;
-    background: linear-gradient(var(--accent) 0 5px, #fff 5px calc(100% - 5px), var(--accent) calc(100% - 5px));
+    background: linear-gradient(var(--sign) 0 5px, #fff 5px calc(100% - 5px), var(--sign) calc(100% - 5px));
     font: 700 0.74rem/1.55rem var(--mono);
-    color: var(--ink);
+    color: var(--sign-ink);
     box-shadow: 0 0 0 1.5px #fff;
     opacity: 0;
     transition: opacity 0.4s 0.3s;
@@ -261,7 +321,7 @@ a {
 }
 
 .segnavia.risolto {
-    background: var(--accent);
+    background: var(--sign);
     color: #fff;
 }
 
@@ -271,7 +331,7 @@ a {
     bottom: calc(100% + 9px);
     padding: 0.2rem 0.5rem;
     border: 1px solid var(--ink);
-    background: #fff;
+    background: var(--bg);
     font: 500 0.84rem/1.35 "Space Grotesk", sans-serif;
     color: var(--ink);
     white-space: nowrap;
@@ -434,15 +494,15 @@ input[type="range"]::-moz-range-thumb {
     width: 2rem;
     height: 1.55rem;
     margin-right: 0.75rem;
-    background: linear-gradient(var(--accent) 0 5px, #fff 5px calc(100% - 5px), var(--accent) calc(100% - 5px));
+    background: linear-gradient(var(--sign) 0 5px, #fff 5px calc(100% - 5px), var(--sign) calc(100% - 5px));
     box-shadow: inset 0 0 0 1px var(--border);
     font: 700 0.74rem/1.55rem var(--mono);
     text-align: center;
-    color: var(--ink);
+    color: var(--sign-ink);
 }
 
 .testa .numero.risolto {
-    background: var(--accent);
+    background: var(--sign);
     color: #fff;
 }
 
@@ -459,6 +519,10 @@ input[type="range"]::-moz-range-thumb {
 
 .corpo var {
     font-style: italic;
+}
+
+[data-theme="dark"] .corpo img {
+    filter: brightness(0.9);
 }
 
 .corpo img {
@@ -583,12 +647,13 @@ input[type="range"]::-moz-range-thumb {
 .btn.pieno {
     border-color: var(--accent);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
 }
 
 .btn.pieno:hover {
     border-color: var(--ink);
     background: var(--ink);
+    color: var(--bg);
 }
 
 .campo {
@@ -678,7 +743,29 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .gioco .barra .btn.pieno {
-    color: #fff;
+    color: var(--on-accent);
+}
+
+.gioco .barra .btn.pieno:hover {
+    color: var(--bg);
+}
+
+/* Little scenes keep their daylight colours, a bit softer in the dark */
+.tavola.giorno {
+    --ink: #05080A;
+    --muted: #585B5F;
+}
+
+[data-theme="dark"] .tavola.giorno {
+    filter: brightness(0.86);
+}
+
+[data-theme="dark"] .cielo {
+    filter: brightness(0.7);
+}
+
+[data-theme="dark"] .faccia {
+    filter: brightness(0.5);
 }
 
 .gioco .barra input[type="range"] {
@@ -764,15 +851,15 @@ input[type="range"]::-moz-range-thumb {
 .elenco .numero {
     width: 2rem;
     height: 1.4rem;
-    background: linear-gradient(var(--accent) 0 4px, #fff 4px calc(100% - 4px), var(--accent) calc(100% - 4px));
+    background: linear-gradient(var(--sign) 0 4px, #fff 4px calc(100% - 4px), var(--sign) calc(100% - 4px));
     box-shadow: inset 0 0 0 1px var(--border);
     font: 700 0.7rem/1.4rem var(--mono);
     text-align: center;
-    color: var(--ink);
+    color: var(--sign-ink);
 }
 
 .elenco .risolto .numero {
-    background: var(--accent);
+    background: var(--sign);
     color: #fff;
 }
 
@@ -828,6 +915,17 @@ input[type="range"]::-moz-range-thumb {
 
     .topbar nav {
         display: none;
+    }
+
+    .text-btn {
+        position: relative;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .text-btn span {
+        position: absolute;
+        clip-path: inset(50%);
     }
 
     .topbar h1 {

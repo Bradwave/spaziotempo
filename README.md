@@ -1,5 +1,18 @@
 # SpazioTempo
 
-Mappa illustrata interattiva con 14 problemi di matematica e fisica sullo spazio e sul tempo.
+Una mappa illustrata da esplorare, con 14 problemi di matematica e fisica sullo spazio e sul tempo.
 
 Online su [bradwave.github.io/spaziotempo](https://bradwave.github.io/spaziotempo/).
+
+- La mappa è viva: si trascina, si ingrandisce, si tocca. Il tempo si può rallentare, fermare e far scorrere all'indietro.
+- Quasi ogni problema ha qualcosa da provare: un cubo da aprire, un bagnino da far tuffare, una costruzione con riga e compasso.
+- Nel taccuino ci sono 16 cose nascoste da trovare nel disegno.
+
+## File
+
+- `js/scena.js`: la mappa e tutto quello che si muove (WebGL 2 e canvas, nessuna libreria)
+- `js/problemi.js`: testi e risposte dei problemi, cose da trovare
+- `js/giochi.js`: gli esperimenti dentro i problemi
+- `js/pagina.js`: segnavia, schede, taccuino, controllo del tempo
+
+Non serve compilare: basta servire la cartella, per esempio con `python3 -m http.server`.

@@ -1,0 +1,815 @@
+// The drawing, alive. Everything that moves is a function of the time T of the
+// drawing, so slowing, stopping or reversing T works for all of it.
+const Scena = (() => {
+    const W = 4200, H = 2100;
+    const stage = document.getElementById('scena');
+    const glCanvas = document.getElementById('disegno');
+    const over = document.getElementById('sopra');
+    const ctx = over.getContext('2d');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let T = 40;
+    let speed = calm ? 0 : 1;
+    const cam = { x: W / 2, y: H / 2, z: 0.3 };
+    let view = { w: 1, h: 1, dpr: 1, right: 0, bottom: 0 };
+    let flight = null;
+    const glide = { x: 0, y: 0 };
+    const focus = { x: 0, y: 0, r: 300, on: false, a: 0 };
+    const events = {};
+    const rings = [];
+    const listeners = [];
+    const sin = Math.sin, cos = Math.cos, PI = Math.PI;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const mix = (a, b, t) => a + (b - a) * t;
+    const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const mod = (a, n) => ((a % n) + n) % n;
+    const rnd = n => { const v = sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
+
+    // Seconds since something was set off, or -1. Going back in time undoes it.
+    const since = (name, dur) => {
+        const t = events[name] === undefined ? -1 : T - events[name];
+        return t >= 0 && t <= dur ? t : -1;
+    };
+    const start = name => { events[name] = T; };
+    // A few hops that fade out
+    const hop = (name, h = 24) => {
+        const t = since(name, 1.6);
+        return t < 0 ? 0 : -Math.abs(sin(t * PI / 0.55)) * h * (1 - t / 1.65);
+    };
+
+    /* ---- Things that sway, float or jump: the drawing is bent around them ----
+       x, y, half width, half height, reach, pivot x, pivot y, motion → [dx, dy, turn, growth] */
+
+    const PULSE = 9;
+    const wire = [[2515, 1294], [2630, 1294], [2796, 1287], [2952, 1277], [3078, 1256]];
+    const pulse = () => mod(T, PULSE) / 3.2;    // 0–1 along the wire, then rest
+    const cow = i => {
+        const at = (i + 1) / 4 * 3.2 + 0.1, t = mod(T, PULSE) - at;
+        const own = hop('mucca' + i, 26);
+        return own || (t > 0 && t < 0.7 ? -sin(t / 0.7 * PI) * 26 : 0);
+    };
+    const float = (a, s, p) => () => [cos(T * s * 0.7 + p) * a * 0.5, sin(T * s + p) * a, 0, 0];
+
+    const actors = {
+        cubo: [445, 1475, 245, 225, 1.5, 0, 0, () => [0, sin(T * 0.8) * 6 + hop('cubo', 30), sin(T * 0.55) * 0.014, 0]],
+        cubetto: [40, 1335, 65, 58, 1.7, 0, 0, () => [0, sin(T * 0.9 + 1) * 5, sin(T * 0.7) * 0.03, 0]],
+        barca: [1335, 1920, 180, 150, 1.45, 0, 0, () => [sin(T * 0.3) * 10, sin(T * 0.9 + 2) * 5 + hop('barca', 18), sin(T * 0.75) * 0.022, 0]],
+        vela: [715, 2010, 175, 120, 1.5, 0, 0, () => [sin(T * 0.25 + 2) * 12, sin(T * 0.8) * 5, sin(T * 0.6) * 0.03, 0]],
+        squalo: [112, 1765, 36, 28, 2.4, 0, 0, () => [sin(T * 0.4) * 16, sin(T * 1.1) * 3 + hop('squalo', 22), 0, 0]],
+        nuotatore: [682, 1180, 54, 32, 2, 0, 0, () => [sin(T * 1.8) * 5, cos(T * 1.8) * 2.5 + hop('nuotatore', 14), sin(T * 1.8) * 0.05, 0]],
+        sos: [1905, 1985, 62, 48, 1.7, 0, 0, () => [0, sin(T * 1.9) * 5 + hop('soccorso', 22), sin(T * 2.6) * 0.07, 0]],
+        scritta: [1895, 1911, 58, 32, 1.5, 0, 0, () => [0, 0, 0, Math.max(0, sin(T * 3)) * 0.12]],
+        boa: [1148, 1668, 28, 28, 2, 0, 0, () => [0, sin(T * 1.5) * 5 + hop('boa', 14), sin(T * 1.2) * 0.16, 0]],
+        orso: [1622, 492, 64, 96, 1.35, 0, 92, () => [0, hop('orso', 20), sin(T * 0.9) * 0.018, 0]],
+        rosa: [1623, 335, 27, 27, 1.35, 0, 0, () => {
+            const t = since('orso', 5);
+            return [0, 0, sin(T * 0.7) * 0.35 + (t < 0 ? 0 : t * (5 - t) * sin(t * 2.4) * 0.35), 0];
+        }],
+        coniglio: [992, 634, 40, 56, 1.35, 0, 50, () => [0, hop('coniglio', 26), sin(T * 1.7) * 0.03, 0]],
+        farfalla: [925, 512, 20, 22, 2, 0, 0, () => [sin(T * 1.3) * 8, cos(T * 2.1) * 7, sin(T * 3) * 0.3, sin(T * 9) * 0.12]],
+        paracadute: [516, 138, 42, 58, 1.5, 0, -45, () => [sin(T * 0.35) * 10, sin(T * 0.5) * 6 + hop('paracadute', 16), sin(T * 1.1) * 0.13, 0]],
+        orologio: [405, 530, 42, 44, 1.3, 0, -40, () => [0, 0, sin(T * 2.2) * 0.2, since('tempo', 3) < 0 ? 0 : 0.14]],
+        rapito: [2303, 167, 20, 24, 1.7, 0, 0, () => [sin(T * 0.8) * 4, sin(T * 0.6) * 13, sin(T * 0.9) * 0.5, 0]],
+        pianta: [2176, 229, 20, 22, 1.5, 0, 24, () => [0, Math.max(0, sin(T * 0.7)) * 9 + hop('pianta', 16), sin(T * 2.4) * 0.14, 0]],
+        trex: [1779, 287, 26, 25, 1.6, 20, 20, () => [Math.max(0, sin(T * 0.45)) * -10, hop('trex', 14), sin(T * 0.9) * 0.09, 0]],
+        gatto: [2728, 140, 40, 36, 1.5, 0, 0, () => [sin(T * 0.4) * 8, sin(T * 0.55) * 7, sin(T * 0.3) * 0.16 + (since('gatto', 2) < 0 ? 0 : sin(since('gatto', 2) * PI) * 0.7), 0]],
+        saturno: [3535, 38, 88, 52, 1.35, 0, 0, () => [0, sin(T * 0.3) * 4, sin(T * 0.22) * 0.09, 0]],
+        bolla1: [2983, 315, 76, 66, 1.22, 0, 0, float(5, 0.9, 0)],
+        bolla2: [3090, 145, 84, 62, 1.22, 0, 0, float(5, 0.8, 1.7)],
+        bolla3: [3257, 222, 64, 58, 1.22, 0, 0, float(5, 1, 3.1)],
+        bolla4: [3431, 172, 64, 56, 1.22, 0, 0, float(5, 0.85, 4.4)],
+        bolla5: [3272, 396, 56, 52, 1.22, 0, 0, float(4, 0.95, 5.6)],
+        mucca0: [2640, 1277, 64, 48, 1.6, 0, 0, () => [0, cow(0), 0, 0]],
+        mucca1: [2796, 1310, 62, 46, 1.6, 0, 0, () => [0, cow(1), 0, 0]],
+        mucca2: [2952, 1262, 62, 48, 1.6, 0, 0, () => [0, cow(2), 0, 0]],
+        contadino: [2505, 1290, 30, 56, 1.4, 0, 52, () => [0, hop('contadino', 18), sin(T * 1.3) * 0.04, 0]],
+        albert: [3096, 1250, 28, 52, 1.5, 0, 50, () => [0, hop('albert', 20), sin(T * 1.6) * 0.06, 0]],
+        bagnino: [1938, 1590, 30, 46, 1.5, 0, 60, () => [0, hop('bagnino', 14), sin(T * 0.6) * 0.09, 0]],
+        cappelli: [3335, 1585, 88, 80, 1.2, 0, 70, () => [0, sin(T * 1.1) * 5, sin(T * 0.7) * 0.03, 0]],
+        persona0: [3212, 1727, 32, 64, 1.35, 0, 62, () => [0, hop('cappelli', 26), sin(T * 1.2) * 0.035, 0]],
+        persona1: [3347, 1767, 32, 64, 1.35, 0, 62, () => [0, hop('cappelli', 14), sin(T * 1 + 2) * 0.035, 0]],
+        persona2: [3411, 1667, 28, 56, 1.35, 0, 54, () => [0, hop('cappelli', 14), sin(T * 1.1 + 4) * 0.035, 0]],
+        persona3: [3475, 1741, 28, 56, 1.35, 0, 54, () => [0, hop('cappelli', 26), sin(T * 1.3 + 1) * 0.035, 0]],
+        bandiera1: [3974, 598, 26, 16, 1.6, -26, 0, () => [0, 0, sin(T * 2.6) * 0.17, sin(T * 3.9) * 0.05]],
+        bandiera2: [3634, 806, 26, 16, 1.6, -26, 0, () => [0, 0, sin(T * 2.6 + 1) * 0.17, sin(T * 3.9 + 1) * 0.05]],
+        palma1: [355, 868, 52, 54, 1.5, 12, 130, () => [0, 0, sin(T * 1.1) * 0.045 + sin(T * 2.7) * 0.012, 0]],
+        palma2: [1620, 1265, 52, 54, 1.5, 12, 145, () => [0, 0, sin(T * 1.1 + 1) * 0.045 + sin(T * 2.7) * 0.012, 0]],
+        palma3: [2125, 1490, 48, 54, 1.5, 6, 180, () => [0, 0, sin(T * 1.1 + 2) * 0.04 + sin(T * 2.7) * 0.012, 0]],
+        cavallo: [3945, 1090, 100, 165, 1.2, 0, 160, () => {
+            const t = since('troia', 3);
+            return [t < 0 ? 0 : sin(t * 26) * 4 * (1 - t / 3), 0, sin(T * 0.7) * 0.012, 0];
+        }],
+        soldati: [3762, 1140, 66, 48, 1.4, 0, 0, () => [sin(T * 0.9) * 7, -Math.abs(sin(T * 5)) * 4, 0, 0]],
+        treccia: [3562, 985, 13, 34, 1.5, 0, -34, () => [0, 0, sin(T * 1.4) * 0.14 + (since('treccia', 3) < 0 ? 0 : sin(since('treccia', 3) * 7) * 0.3), 0]],
+        asino: [2600, 1012, 44, 52, 1.3, -10, 48, () => [0, hop('asino', 18), sin(T * 0.8) * 0.03, 0]],
+        escursionista: [4095, 1532, 36, 70, 1.3, 0, 66, () => [0, -Math.abs(sin(T * 1.6)) * 5 + hop('escursionista', 14), sin(T * 1.6) * 0.03, 0]],
+        fuoco: [2355, 915, 19, 32, 1.5, 0, 30, () => [0, 0, sin(T * 7) * 0.09 + sin(T * 11) * 0.05, sin(T * 9) * 0.1]],
+        tri1: [3978, 78, 58, 42, 1.3, 0, 0, () => [sin(T * 0.5) * 6, cos(T * 0.6) * 7, sin(T * 0.4) * 0.12, 0]],
+        tri2: [4128, 290, 32, 28, 1.5, 0, 0, () => [sin(T * 0.6 + 2) * 6, cos(T * 0.5) * 7, sin(T * 0.5) * 0.25, 0]],
+        tri3: [4048, 350, 74, 60, 1.25, 0, 0, () => [sin(T * 0.4 + 1) * 5, cos(T * 0.55 + 1) * 6, sin(T * 0.3) * 0.07, 0]],
+        greco: [4030, 1246, 24, 34, 1.4, 0, 0, () => [0, hop('greco', 14), sin(T * 1.8) * 0.06, 0]],
+        nido: [2925, 1904, 30, 22, 1.6, 0, 0, () => [0, hop('nido', 18), sin(T * 1.5) * 0.07, 0]],
+        castello: [2116, 1805, 36, 24, 1.6, 0, 0, () => [0, hop('castello', 14), 0, 0]],
+        pi: [1737, 187, 30, 28, 1.5, 0, 0, () => [0, hop('pi', 18), sin(T * 0.8) * 0.12, 0]]
+    };
+    const names = Object.keys(actors), N = names.length;
+
+    /* ---- Drawing on the graphics card ---- */
+
+    const vert = `#version 300 es
+    precision highp float;
+    in vec2 a; out vec2 v;
+    uniform vec4 A[${N}], B[${N}], C[${N}];
+    uniform vec4 cam; // offset x, y, zoom
+    uniform vec2 res;
+    void main() {
+        vec2 d = vec2(0);
+        for (int i = 0; i < ${N}; i++) {
+            vec2 q = a - A[i].xy;
+            float r = length(q / A[i].zw);
+            if (r < C[i].z) {
+                float k = 1. - smoothstep(1., C[i].z, r);
+                vec2 p = q - C[i].xy;
+                float c = cos(B[i].z * k), s = sin(B[i].z * k);
+                d += mat2(c, s, -s, c) * p * (1. + B[i].w * k) - p + B[i].xy * k;
+            }
+        }
+        d *= clamp(min(a, vec2(${W}, ${H}) - a) / 40., 0., 1.);
+        v = a;
+        gl_Position = vec4((((a + d) * cam.z + cam.xy) / res * 2. - 1.) * vec2(1, -1), 0, 1);
+    }`;
+    const frag = `#version 300 es
+    precision highp float;
+    in vec2 v; out vec4 o;
+    uniform sampler2D img, zone, flow;
+    uniform float T, flash, glow, hue;
+    uniform vec4 focus; // x, y, radius, amount
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+    }
+    void main() {
+        const vec2 S = vec2(${W}, ${H});
+        vec3 m = texture(zone, v / S).rgb;
+        vec3 f = texture(flow, v / S).rgb;
+        vec2 go = (f.rg - .5) * 2.;
+        go *= smoothstep(.02, .06, length(go));
+        vec2 d = vec2(0);
+        // sea
+        d += m.r * vec2(sin(v.y * .045 + T * 1.5 + sin(v.x * .01)) * 2.6 + sin(v.y * .011 - T * .7) * 4., sin(v.x * .03 + T * 1.2) * 2.4);
+        // wind in the leaves
+        float gust = noise(v * .0022 - vec2(T * .28, T * .06));
+        d += m.g * (.35 + gust * 1.3) * vec2(sin(T * 1.7 + v.x * .012 + v.y * .015) * 4.2, cos(T * 1.4 + v.x * .017) * 1.7);
+        // sky
+        d += m.b * vec2(sin(T * .32 + v.y * .008) * 6., cos(T * .27 + v.x * .006) * 5.);
+        // surf along the beach
+        if (f.b < .02) d -= go * (sin(T * .75 + v.x * .0035 - v.y * .002) * .5 + .32) * 24.;
+        vec3 c = texture(img, (v + d) / S).rgb;
+        // smoke and waterfalls: two copies drift and take turns
+        float p = fract(T * .22), q = fract(p + .5);
+        vec3 c1 = texture(img, (v + d - go * 70. * (p - .5)) / S).rgb;
+        vec3 c2 = texture(img, (v + d - go * 70. * (q - .5)) / S).rgb;
+        c = mix(c, mix(c1, c2, abs(1. - 2. * p)), f.b);
+        // light on the water
+        float w = sin(v.x * .021 + sin(v.y * .03 + T * .6) * 2. + T * .5) * sin(v.y * .047 + sin(v.x * .017 - T * .4) * 2. - T * .3);
+        c += m.r * smoothstep(.87, .93, w) * vec3(.13, .17, .17);
+        // shadows of passing clouds
+        float n = noise(v * .0013 - vec2(T * .035, T * .012)) * .7 + noise(v * .003 - vec2(T * .05, 0)) * .3;
+        c *= 1. - (1. - m.b) * .15 * smoothstep(.55, .66, n);
+        // the bear changes colour
+        if (hue != 0. && length((v - vec2(1622, 492)) / vec2(78, 112)) < 1. && c.r > c.g * 1.18 && c.b > c.g * 1.02) {
+            float a = hue, l = dot(c, vec3(.33)); vec3 k = vec3(.57735);
+            c = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a));
+            c = max(c, 0.);
+        }
+        c += flash * vec3(.5, .55, .6) * exp(-dot(v - vec2(180, 60), v - vec2(180, 60)) / 160000.);
+        c += glow * vec3(.5, .16, .02) * exp(-dot(v - vec2(1975, 150), v - vec2(1975, 150)) / 30000.);
+        // the chosen place stays in full colour
+        float out_ = smoothstep(.95, 1.35, length((v - focus.xy) / focus.z)) * focus.w;
+        c = mix(c, mix(vec3(dot(c, vec3(.3, .55, .15))), vec3(1), .45), out_ * .62);
+        o = vec4(c, 1);
+    }`;
+
+    let gl, prog, U = {}, count = 0, ready = false;
+    const sprites = new Image();
+    const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+    function shader(type, code) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, code);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+    }
+
+    function texture(unit, image, mip) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+        if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+    }
+
+    async function init() {
+        const [img, zone, flow] = await Promise.all(['disegno', 'zone', 'correnti'].map(n => load(`imgs/${n}.webp`)));
+        sprites.src = 'imgs/figure.webp';
+        await sprites.decode();
+        gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false });
+        if (!gl) throw new Error('WebGL 2 missing');
+        prog = gl.createProgram();
+        gl.attachShader(prog, shader(gl.VERTEX_SHADER, vert));
+        gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, frag));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+        gl.useProgram(prog);
+        gl.clearColor(0.85, 0.75, 0.5, 1);
+        for (const n of ['A', 'B', 'C', 'cam', 'res', 'T', 'flash', 'glow', 'hue', 'focus', 'img', 'zone', 'flow']) U[n] = gl.getUniformLocation(prog, n);
+
+        const step = 12, nx = W / step, ny = H / step, pos = [], idx = [];
+        for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) pos.push(x * step, y * step);
+        for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+            const i = y * (nx + 1) + x;
+            idx.push(i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1);
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+        count = idx.length;
+        const a = gl.getAttribLocation(prog, 'a');
+        gl.enableVertexAttribArray(a);
+        gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+        texture(0, img, true);
+        texture(1, zone);
+        texture(2, flow);
+        gl.uniform1i(U.img, 0);
+        gl.uniform1i(U.zone, 1);
+        gl.uniform1i(U.flow, 2);
+
+        const A = [], C = [];
+        for (const n of names) {
+            const [x, y, rx, ry, reach, px, py] = actors[n];
+            A.push(x, y, rx, ry);
+            C.push(px, py, reach, 0);
+        }
+        gl.uniform4fv(U.A, A);
+        gl.uniform4fv(U.C, C);
+        ready = true;
+    }
+
+    const motion = new Float32Array(N * 4);
+    function drawMap() {
+        names.forEach((n, i) => motion.set(actors[n][7](), i * 4));
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform4fv(U.B, motion);
+        gl.uniform4f(U.cam, view.w / 2 - cam.x * cam.z, view.h / 2 - cam.y * cam.z, cam.z, 0);
+        gl.uniform2f(U.res, view.w, view.h);
+        gl.uniform1f(U.T, T % 3600);
+        const b = mod(T, 11);
+        gl.uniform1f(U.flash, b < 0.12 || (b > 0.2 && b < 0.3) ? 1 : 0);
+        const e = since('vulcano', 6);
+        gl.uniform1f(U.glow, 0.25 + 0.2 * sin(T * 2.3) + (e < 0 ? 0 : 0.8 * (1 - e / 6)));
+        const h = since('orso', 5);
+        gl.uniform1f(U.hue, h < 0 ? 0 : h / 5 * PI * 2);
+        gl.uniform4f(U.focus, focus.x, focus.y, focus.r, focus.a);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
+    }
+
+    /* ---- Things that travel, and sparks, rain, puffs ---- */
+
+    const cells = { auto: [0, 0, 109, 84], blu: [109, 0, 65, 54], aereo: [174, 0, 84, 56], strega: [258, 0, 98, 101], gabbiano: [356, 0, 79, 94], ufo: [435, 0, 125, 77], razzo: [560, 0, 91, 160] };
+    const where = {};   // where each traveller is now, to be able to click it
+
+    function sprite(name, x, y, turn = 0, sx = 1, sy = 1) {
+        const [u, v, w, h] = cells[name];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(turn);
+        ctx.scale(sx, sy);
+        ctx.drawImage(sprites, u, v, w, h, -w / 2, -h / 2, w, h);
+        ctx.restore();
+        where[name] = [x, y];
+    }
+
+    function polygon(...p) {
+        ctx.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+        ctx.closePath();
+    }
+    // Draw only outside the given shapes (what stands in front)
+    function behind(shapes, draw) {
+        ctx.save();
+        for (const s of shapes) {
+            ctx.beginPath();
+            ctx.rect(-100, -100, W + 200, H + 200);
+            polygon(...s);
+            ctx.clip('evenodd');
+        }
+        draw();
+        ctx.restore();
+    }
+    function along(path, t) {
+        let L = 0;
+        const d = path.slice(1).map((p, i) => { const l = Math.hypot(p[0] - path[i][0], p[1] - path[i][1]); L += l; return l; });
+        let s = clamp(t, 0, 1) * L;
+        for (let i = 0; i < d.length; i++) {
+            if (s <= d[i] || i === d.length - 1) {
+                const [a, b] = path[i], [c, e] = path[i + 1], k = s / d[i];
+                return [mix(a, c, k), mix(b, e, k), Math.atan2(e - b, c - a)];
+            }
+            s -= d[i];
+        }
+    }
+    function puff(x, y, r, color, alpha) {
+        if (alpha <= 0 || r <= 0) return;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 7);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+    // Endless stream: n particles, each living `life` seconds
+    function stream(n, life, draw) {
+        for (let i = 0; i < n; i++) {
+            const t = T / life + i / n, k = Math.floor(t);
+            draw(t - k, rnd(i * 7.3 + k * 1.7), rnd(i * 3.1 + k * 4.9), i);
+        }
+    }
+
+    const redRoad = [[1790, 1420], [1690, 1382], [1570, 1332], [1480, 1295], [1364, 1245], [1250, 1195], [1150, 1130], [1050, 1070], [960, 985], [890, 940], [760, 922], [600, 930], [450, 946], [300, 962], [200, 966]];
+    const redFront = [[1716, 1270, 2000, 1200, 2000, 1500, 1700, 1500, 1700, 1420, 1722, 1400], [765, 800, 868, 800, 870, 935, 890, 1000, 905, 1050, 800, 1050, 775, 1000], [352, 900, 368, 900, 382, 1012, 364, 1012], [100, 850, 268, 905, 262, 1010, 100, 1010], [1618, 1300, 1634, 1300, 1645, 1420, 1628, 1420]];
+    function redCar() {
+        const t = mod(T + 11, 30) / 22;
+        if (t > 1) { where.auto = null; return; }
+        const [x, y, a] = along(redRoad, t);
+        const turn = clamp(mod(a - 3.55 + PI, 2 * PI) - PI, -0.5, 0.3), up = hop('auto', 20) - Math.abs(sin(T * 11)) * 1.2;
+        behind(redFront, () => {
+            for (let i = 1; i < 6; i++) {
+                const [u, v] = along(redRoad, t - i * 0.012);
+                puff(u + 34, v + 22 - i * 3, 5 + i * 1.6, '#e4e4de', 0.75 - i * 0.12);
+            }
+            ctx.globalAlpha = 0.28;
+            ctx.fillStyle = '#33352f';
+            ctx.beginPath();
+            ctx.ellipse(x + 14, y + 22, 46, 14, 0.4 + turn, 0, 7);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            sprite('auto', x, y - 4 + up, turn);
+        });
+    }
+
+    const blueRoad = [[2380, 958], [2430, 924], [2500, 897], [2580, 888], [2660, 904], [2740, 934], [2820, 932], [2900, 902], [2985, 850], [3070, 792]];
+    const LIGHTS = 24;
+    function blueCar() {
+        const c = mod(T, LIGHTS);
+        const stop = 0.735;
+        const t = c < 9 ? (1 - Math.pow(1 - c / 9, 1.6)) * stop : c < 13 ? stop : stop + Math.pow((c - 13) / 4, 1.5) * (1 - stop);
+        const [x, y, a] = along(blueRoad, t);
+        if (c < 17) behind([[2150, 850, 2380, 915, 2412, 926, 2440, 952, 2480, 1000, 2480, 1050, 2150, 1050], [2968, 700, 2968, 826, 3020, 842, 3090, 802, 3090, 700], [2992, 800, 3012, 800, 3012, 888, 2992, 888], [2960, 800, 2985, 800, 2985, 842, 2960, 842]], () => {
+            ctx.globalAlpha = 0.28;
+            ctx.fillStyle = '#33352f';
+            ctx.beginPath();
+            ctx.ellipse(x + 12, y + 14, 32, 10, -0.5, 0, 7);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            sprite('blu', x, y - 3 + hop('blu', 16), clamp(a + 0.53, -0.2, 0.9) * 0.8);
+        });
+        else where.blu = null;
+        // traffic light
+        const on = c > 12.6 && c < 20 ? 2 : c >= 20 && c < 21.5 ? 1 : 0;
+        [[2969.5, 815, '#ff3b24'], [2969, 824.5, '#ffd23c'], [2968.5, 832.5, '#7dea3f']].forEach(([X, Y, color], i) => {
+            puff(X, Y, 4.6, i === on ? color : '#26282a', i === on ? 1 : 0.62);
+            if (i === on) puff(X, Y, 11, color, 0.25);
+        });
+    }
+
+    function plane() {
+        const t = mod(T + 14, 46) / 40;
+        if (t > 1) { where.aereo = null; return; }
+        const at = k => {
+            const e = since('aereo', 3), s = e < 0 || k !== 0 ? 0 : e / 3;
+            const a = s * 2 * PI;
+            return [980 + (t - k) * 3400 + sin(a) * 90, 62 + sin((t - k) * 21) * 16 + (1 - cos(a)) * 60, -a];
+        };
+        for (let i = 1; i < 16; i++) {
+            const [x, y] = at(i * 0.006);
+            puff(x - 38, y + 5 + sin(i * 2.1) * 2, 4.5 + i * 0.35, '#eaf3ee', 0.85 - i * 0.055);
+        }
+        const [x, y, a] = at(0);
+        sprite('aereo', x, y, a + cos((T + 14) * 21 / 40) * 0.07);
+        puff(x + 37 * cos(a), y + 37 * sin(a), 7 + sin(T * 40) * 2, '#ffffff', 0.4);
+    }
+
+    function witch() {
+        const a = T * 0.5 + (since('strega', 4) < 0 ? 0 : ease(since('strega', 4) / 4) * 4 * PI);
+        const x = 318 + cos(a) * 175, y = 330 + sin(a) * 46 + sin(T * 1.7) * 6, back = sin(a) < 0;
+        const draw = () => {
+            for (let i = 1; i < 9; i++) {
+                const b = a - i * 0.07;
+                puff(318 + cos(b) * 175, 352 + sin(b) * 46 + sin(i * 2) * 3, 7 - i * 0.5, '#e9f1ee', 0.8 - i * 0.09);
+            }
+            const s = back ? 0.82 : 1;
+            sprite('strega', x, y, back ? -0.1 : 0.1, back ? s : -s, s);
+        };
+        if (back) behind([[305, 168, 335, 270, 362, 368, 380, 386, 372, 600, 262, 600, 262, 390, 248, 372, 275, 280], [433, 246, 478, 400, 470, 550, 420, 550, 410, 400]], draw);
+        else draw();
+    }
+
+    function gull() {
+        const at = t => [620 + sin(t * 0.21) * 520, 1640 + sin(t * 0.34 + 1) * 330];
+        const [x, y] = at(T), [u, v] = at(T + 0.1), a = Math.atan2(v - y, u - x);
+        const e = since('gabbiano', 2), flap = 0.86 + 0.14 * sin(T * (e < 0 ? 4 : 16));
+        ctx.save();
+        ctx.translate(x + 40, y + 70);
+        ctx.rotate(a);
+        ctx.globalAlpha = 0.16;
+        ctx.fillStyle = '#06384a';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 30, 9, 0, 0, 7);
+        ctx.ellipse(0, 0, 9, 38 * flap, 0, 0, 7);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a);
+        ctx.scale(1, flap);
+        ctx.rotate(0.36);
+        ctx.drawImage(sprites, 356, 0, 79, 94, -39, -47, 79, 94);
+        ctx.restore();
+        where.gabbiano = [x, y];
+    }
+
+    function ufo() {
+        // beam
+        ctx.globalAlpha = 0.1 + 0.1 * sin(T * 3);
+        ctx.fillStyle = '#c9fff0';
+        ctx.beginPath();
+        polygon(2302, 105, 2344, 105, 2352, 330, 2215, 322);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        let x = 2328 + sin(T * 0.8) * 7, y = 70 + sin(T * 1.3) * 5, a = sin(T * 0.8) * 0.06;
+        const t = since('ufo', 6);
+        if (t >= 0) {
+            const k = t < 2 ? Math.pow(t / 2, 3) : 0, b = t > 3 ? Math.pow(1 - (t - 3) / 3, 3) : 0;
+            x += k * 2300 - (t > 3 ? b * 1700 : 0);
+            y += sin(k * PI) * 160 + (t > 3 ? b * 200 : 0);
+            a += k * 0.5 - b * 0.3;
+            if (t >= 2 && t <= 3) x = -500;
+        }
+        sprite('ufo', x, y, a);
+        for (let i = 0; i < 5; i++) puff(x - 40 + i * 21, y + 20 + sin(i / 4 * PI) * 9, 3, i === mod(Math.floor(T * 5), 5) ? '#fff9b0' : '#d7f070', i === mod(Math.floor(T * 5), 5) ? 1 : 0);
+    }
+
+    function rocket() {
+        const t = since('razzo', 11);
+        let y = 96, x = 3776;
+        const f = t < 0 ? 0 : t < 1.2 ? 0 : t < 5 ? Math.pow((t - 1.2) / 3.8, 2.4) : t < 6 ? 1 : Math.pow(1 - (t - 6) / 5, 2);
+        x += sin(T * 31) * (t >= 0 && f < 1 ? 2.2 : 0.7);
+        y -= f * 520;
+        if (t >= 0 && f > 0 && f < 1) {
+            ctx.fillStyle = '#f3ead8';
+            ctx.beginPath();
+            polygon(x - 22, y + 62, x + 22, y + 62, 3802, 190, 3752, 190);
+            ctx.fill();
+            for (let i = 0; i < 14; i++) {
+                const k = i / 14;
+                puff(3777 + sin(i * 5 + T * 3) * (18 + k * 16), mix(y + 74, 230, k), 10 + k * 22, i % 3 ? '#dfe9ec' : '#8fb4c4', 0.9);
+            }
+        }
+        sprite('razzo', x, y);
+        stream(5, 2.6, (k, a, b) => puff(3700 + a * 160 + (a - 0.5) * k * 50, 250 + b * 60 + k * 30, 5 + k * 13, b > 0.5 ? '#f4efe6' : '#a9c8d6', (1 - k) * 0.7));
+    }
+
+    function particles() {
+        // volcano
+        const e = since('vulcano', 6);
+        stream(9, 5, (k, a, b) => puff(1975 + (a - 0.5) * (30 + k * 120), 130 - k * 190, 12 + k * 34, b > 0.5 ? '#b9bcb4' : '#9a9f98', Math.min(k * 5, 1 - k) * 0.6));
+        stream(e < 0 ? 9 : 46, e < 0 ? 1.8 : 1.5, (k, a, b) => {
+            const p = e < 0 ? 1 : 2.6;
+            puff(1975 + (a - 0.5) * 130 * p * k + (a - 0.5) * 40, 150 - (k * 150 * (0.5 + b) - k * k * 170) * p, 2.5 + b * 4 * (e < 0 ? 1 : 1.5), b > 0.6 ? '#ffb52e' : '#f05a28', 1 - k * k);
+        });
+        // houses and camp fire
+        stream(4, 4, (k, a) => puff(1816 + k * 40 + a * 8, 706 - k * 80, 6 + k * 11, '#dfe0da', Math.min(k * 6, 1 - k) * 0.75));
+        stream(5, 3.6, (k, a) => puff(2350 + sin(k * 6 + a * 6) * 9, 868 - k * 110, 7 + k * 14, '#e3e4df', Math.min(k * 6, 1 - k) * 0.7));
+        stream(since('fuoco', 3) < 0 ? 6 : 26, 1.3, (k, a, b) => puff(2355 + (a - 0.5) * 60 * (0.3 + k), 905 - k * (60 + b * 60), 2.6, b > 0.5 ? '#ffd34a' : '#ff7a2c', 1 - k));
+        // stars
+        [[84, 17], [185, 37], [289, 10], [2705, 42], [2660, 132], [2753, 95], [2880, 80]].forEach(([x, y], i) => {
+            const s = Math.pow(Math.max(0, sin(T * 1.6 + i * 1.9)), 3) * 19;
+            if (s < 1) return;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            for (let j = 0; j < 8; j++) { const r = j % 2 ? s * 0.2 : s, b = j * PI / 4; ctx.lineTo(x + sin(b) * r, y + cos(b) * r); }
+            ctx.fill();
+        });
+        // lightning
+        const b = mod(T, 11);
+        if (b < 0.12 || (b > 0.2 && b < 0.3)) {
+            ctx.strokeStyle = '#fff7b8';
+            ctx.lineWidth = 6;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(156, 14); ctx.lineTo(164, 40); ctx.lineTo(160, 62); ctx.lineTo(172, 70); ctx.lineTo(160, 112);
+            ctx.moveTo(172, 70); ctx.lineTo(196, 72); ctx.lineTo(218, 62);
+            ctx.stroke();
+        }
+        // rain
+        ctx.save();
+        ctx.beginPath();
+        polygon(3845, 0, 4200, 0, 4200, 325, 4060, 300, 3960, 330, 3900, 200, 3850, 120);
+        ctx.clip();
+        ctx.strokeStyle = '#d5e8ee';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 3.4;
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        for (let i = 0; i < 34; i++) {
+            const k = mod(T * (0.55 + rnd(i) * 0.2) + rnd(i + 50), 1), x = 3860 + rnd(i + 9) * 460 - k * 190, y = -40 + k * 400;
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - 13, y + 26);
+        }
+        ctx.stroke();
+        ctx.restore();
+        // magic of the clock
+        stream(since('tempo', 3) < 0 ? 4 : 22, 2.4, (k, a, c) => puff(405 + cos(a * 7 + k * 3) * (30 + k * 60), 530 + sin(a * 7 + k * 3) * (30 + k * 60), 3.5 * (1 - k) + 1, c > 0.5 ? '#ff8fd0' : '#ffd6ef', 1 - k));
+        // rings around what floats
+        [[1905, 2028, 40], [1148, 1692, 24], [682, 1196, 40], [112, 1782, 30], [1262, 1728, 34]].forEach(([x, y, r], i) => {
+            const k = mod(T * 0.45 + i * 0.31, 1);
+            ctx.globalAlpha = (1 - k) * 0.7;
+            ctx.strokeStyle = '#dff4f6';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(x, y, r * (0.7 + k), r * 0.42 * (0.7 + k), 0, 0, 7);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        });
+        // the pulse along the electric fence
+        const p = pulse();
+        if (p > 0 && p < 1) {
+            const [x, y] = along(wire, p);
+            for (let i = 0; i < 6; i++) puff(x + sin(T * 40 + i * 2) * 13, y + cos(T * 33 + i * 3) * 13, 3, '#fff3a0', 1);
+            puff(x, y, 18, '#ffe24a', 0.45);
+            puff(x, y, 7, '#fffbe0', 1);
+        }
+        // a fish where the sea is touched
+        for (const n of ['pesce']) {
+            const t = since(n, 1.3);
+            if (t < 0 || !fish) continue;
+            const k = t / 1.3, x = fish[0] + (k - 0.5) * 150, y = fish[1] - sin(k * PI) * 95;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(mix(-1, 1, k));
+            ctx.fillStyle = '#f0672b';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 24, 11, 0, 0, 7);
+            ctx.moveTo(-18, 0); ctx.lineTo(-38, -13); ctx.lineTo(-33, 0); ctx.lineTo(-38, 13);
+            ctx.fill();
+            ctx.fillStyle = '#f9ece0';
+            ctx.beginPath();
+            ctx.ellipse(-2, 0, 3.5, 10, 0, 0, 7);
+            ctx.fill();
+            puff(13, -3, 2.4, '#23262b', 1);
+            ctx.restore();
+        }
+    }
+    let fish = null;
+
+    function drawRings(dt) {
+        for (let i = rings.length - 1; i >= 0; i--) {
+            const r = rings[i];
+            r.t += dt / r.life;
+            if (r.t >= 1) { rings.splice(i, 1); continue; }
+            const k = 1 - Math.pow(1 - r.t, 3);
+            ctx.globalAlpha = 1 - r.t;
+            ctx.strokeStyle = r.color;
+            ctx.lineWidth = r.width / cam.z;
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, r.r * k / cam.z, 0, 7);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    function drawOver(dt) {
+        const s = view.dpr;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, over.width, over.height);
+        const k = cam.z * s;
+        ctx.setTransform(k, 0, 0, k, (view.w / 2 - cam.x * cam.z) * s, (view.h / 2 - cam.y * cam.z) * s);
+        particles();
+        rocket();
+        redCar();
+        blueCar();
+        witch();
+        plane();
+        ufo();
+        gull();
+        drawRings(dt);
+    }
+
+    /* ---- Moving around ---- */
+
+    const minZoom = () => Math.max(view.w / W, view.h / H);
+    const maxZoom = () => Math.max(1.6, minZoom() * 2);
+    // The part of the map under the open sheet may be empty
+    function keepInside() {
+        cam.z = clamp(cam.z, minZoom(), maxZoom());
+        const hw = view.w / 2 / cam.z, hh = view.h / 2 / cam.z;
+        cam.x = clamp(cam.x, Math.min(hw, W / 2), Math.max(W - hw + view.right / cam.z, W / 2));
+        cam.y = clamp(cam.y, Math.min(hh, H / 2), Math.max(H - hh + view.bottom / cam.z, H / 2));
+    }
+    const toMap = (px, py) => [(px - view.w / 2) / cam.z + cam.x, (py - view.h / 2) / cam.z + cam.y];
+    const toScreen = (x, y) => [(x - cam.x) * cam.z + view.w / 2, (y - cam.y) * cam.z + view.h / 2];
+
+    function zoomAt(px, py, k) {
+        const [x, y] = toMap(px, py);
+        flight = null;
+        cam.z = clamp(cam.z * k, minZoom(), maxZoom());
+        cam.x = x - (px - view.w / 2) / cam.z;
+        cam.y = y - (py - view.h / 2) / cam.z;
+        keepInside();
+    }
+
+    // Bring a place to the middle of the free part of the map
+    function flyTo(x, y, size, time = 1.3) {
+        const fw = view.w - view.right, fh = view.h - view.bottom;
+        const z = clamp(Math.min(fw, fh) / size, minZoom(), maxZoom());
+        const to = { x: x + view.right / 2 / z, y: y + view.bottom / 2 / z, z };
+        const hw = view.w / 2 / z, hh = view.h / 2 / z;
+        to.x = clamp(to.x, hw, Math.max(hw, W - hw + view.right / z));
+        to.y = clamp(to.y, hh, Math.max(hh, H - hh + view.bottom / z));
+        glide.x = glide.y = 0;
+        if (calm) { Object.assign(cam, to); flight = null; return; }
+        flight = { from: { ...cam }, to, t: 0, time, dip: clamp(Math.hypot(to.x - cam.x, to.y - cam.y) / 4200, 0, 0.45) };
+    }
+
+    function moveCamera(dt) {
+        if (flight) {
+            flight.t = Math.min(1, flight.t + dt / flight.time);
+            const { from, to, dip } = flight, k = ease(flight.t);
+            cam.z = Math.exp(mix(Math.log(from.z), Math.log(to.z), k)) * (1 - dip * sin(k * PI));
+            cam.x = mix(from.x, to.x, k);
+            cam.y = mix(from.y, to.y, k);
+            keepInside();
+            if (flight.t >= 1) flight = null;
+        } else if (Math.hypot(glide.x, glide.y) > 4) {
+            cam.x += glide.x * dt;
+            cam.y += glide.y * dt;
+            const f = Math.exp(-dt * 4.5);
+            glide.x *= f;
+            glide.y *= f;
+            keepInside();
+        }
+        if (!flight) {      // a sheet was closed: come back from beyond the edge
+            const x = cam.x, y = cam.y, k = calm ? 1 : Math.min(1, dt * 14);
+            keepInside();
+            cam.x = x + (cam.x - x) * k;
+            cam.y = y + (cam.y - y) * k;
+        }
+        const want = focus.on ? 1 : 0;
+        focus.a += (want - focus.a) * Math.min(1, dt * 4);
+    }
+
+    /* ---- Fingers, mouse, keys ---- */
+
+    const touches = new Map();
+    let moved = 0, pinch = 0, last = 0, onTap = null;
+    const local = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
+    stage.addEventListener('pointerdown', e => {
+        if (e.target.closest('button, input')) return;
+        stage.setPointerCapture(e.pointerId);
+        touches.set(e.pointerId, local(e));
+        if (touches.size === 1) moved = 0;
+        flight = null;
+        glide.x = glide.y = 0;
+        pinch = 0;
+        last = performance.now();
+        stage.classList.add('dragging');
+    });
+    stage.addEventListener('pointermove', e => {
+        if (!touches.has(e.pointerId)) return;
+        const p = local(e), q = touches.get(e.pointerId);
+        touches.set(e.pointerId, p);
+        const now = performance.now(), dt = Math.max(0.004, (now - last) / 1000);
+        last = now;
+        if (touches.size === 1) {
+            const dx = (q[0] - p[0]) / cam.z, dy = (q[1] - p[1]) / cam.z;
+            moved += Math.hypot(p[0] - q[0], p[1] - q[1]);
+            if (moved < 5) return;
+            cam.x += dx;
+            cam.y += dy;
+            glide.x = mix(glide.x, dx / dt, 0.35);
+            glide.y = mix(glide.y, dy / dt, 0.35);
+            keepInside();
+        } else {
+            moved = 99;
+            const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+            if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch);
+            pinch = d;
+        }
+    });
+    const lift = e => {
+        if (!touches.delete(e.pointerId)) return;
+        pinch = 0;
+        if (touches.size) return;
+        stage.classList.remove('dragging');
+        if (performance.now() - last > 80 || calm) glide.x = glide.y = 0;
+        if (e.type === 'pointerup' && moved < 5) {
+            const [x, y] = toMap(...local(e));
+            tap(x, y);
+        }
+    };
+    stage.addEventListener('pointerup', lift);
+    stage.addEventListener('pointercancel', lift);
+    stage.addEventListener('wheel', e => {
+        e.preventDefault();
+        const [x, y] = local(e);
+        const d = e.deltaMode ? e.deltaY * 16 : e.deltaY;
+        zoomAt(x, y, Math.exp(-clamp(d, -90, 90) * (e.ctrlKey ? 0.012 : 0.0028)));
+    }, { passive: false });
+
+    // What answers when touched, besides the things to find: name, x, y, radius
+    const lively = [
+        ['mucca0', 2640, 1277, 62], ['mucca1', 2796, 1310, 60], ['mucca2', 2952, 1262, 60], ['orso', 1622, 492, 95],
+        ['vulcano', 1980, 165, 85], ['ufo', 2328, 70, 60], ['razzo', 3776, 110, 80], ['barca', 1335, 1920, 150],
+        ['cubo', 440, 1475, 190], ['tempo', 405, 530, 48], ['cappelli', 3345, 1720, 120], ['contadino', 2505, 1290, 48],
+        ['albert', 3096, 1250, 48], ['soccorso', 1905, 1970, 65], ['bagnino', 1938, 1590, 55], ['fuoco', 2355, 910, 40],
+        ['troia', 3945, 1090, 130], ['nuotatore', 682, 1180, 55], ['boa', 1148, 1668, 34]
+    ];
+
+    function touch(name) {
+        start(name);
+    }
+    function tap(x, y) {
+        if (onTap && onTap(x, y)) return;
+        for (const n of ['auto', 'blu', 'aereo', 'strega', 'gabbiano']) {
+            const p = where[n];
+            if (p && Math.hypot(p[0] - x, p[1] - y) < Math.max(48, 24 / cam.z)) { start(n); return; }
+        }
+        const near = lively.map(l => [l, Math.hypot(l[1] - x, l[2] - y) / l[3]]).filter(l => l[1] < 1).sort((a, b) => a[1] - b[1])[0];
+        if (near) {
+            touch(near[0][0]);
+            listeners.forEach(f => f(near[0][0]));
+            return;
+        }
+        if (sea(x, y)) {
+            fish = [x, y];
+            start('pesce');
+            ring(x, y, 46, '#ffffff', 2);
+        } else ring(x, y, 26, '#ffffff', 2);
+    }
+    const sea = (x, y) => {
+        const c = [[0, 1080], [600, 1090], [850, 1230], [1250, 1420], [1600, 1720], [1850, 1850], [2060, 2100]];
+        for (let i = 0; i < c.length - 1; i++) if (x >= c[i][0] && x < c[i + 1][0]) return y > mix(c[i][1], c[i + 1][1], (x - c[i][0]) / (c[i + 1][0] - c[i][0]));
+        return false;
+    };
+    function ring(x, y, r = 60, color = '#e5341c', width = 3, life = 0.8) { rings.push({ x, y, r, color, width, life, t: 0 }); }
+
+    /* ---- Every frame ---- */
+
+    const afterFrame = [];
+    let before = 0;
+    function resize() {
+        const r = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+        if (!r.width || !r.height) return;
+        const first = view.w === 1, wide = cam.z <= minZoom() * 1.001;
+        Object.assign(view, { w: r.width, h: r.height, dpr });
+        for (const c of [glCanvas, over]) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+        if (first || wide) cam.z = minZoom();
+        keepInside();
+    }
+    function frame(now) {
+        const dt = Math.min(0.05, (now - before) / 1000);
+        before = now;
+        T += dt * speed;
+        moveCamera(dt);
+        if (ready) {
+            drawMap();
+            drawOver(dt);
+        }
+        for (const f of afterFrame) f();
+        requestAnimationFrame(frame);
+    }
+
+    new ResizeObserver(resize).observe(stage);
+    resize();
+
+    return {
+        W, H, cam, view, focus, calm, flyTo, toScreen, ring, start, zoomAt, minZoom,
+        ready: init().then(() => { stage.classList.add('pronta'); }),
+        run: () => requestAnimationFrame(t => { before = t; frame(t); }),
+        whole: () => flyTo(W / 2, H / 2, 1e6),
+        eachFrame: f => afterFrame.push(f),
+        onTouch: f => listeners.push(f),
+        set onTap(f) { onTap = f; },
+        get speed() { return speed; },
+        set speed(v) { speed = v; },
+        get time() { return T; },
+        set time(v) { T = v; }
+    };
+})();

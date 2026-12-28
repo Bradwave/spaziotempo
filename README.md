@@ -1,3 +1,5 @@
-# Spaziotempo
+# SpazioTempo
 
-Una mappa interattiva con problemi legati allo spazio e al tempo, ad opera di Valeria Andriano, Monica Barbero e Matteo Bramardi.
+Mappa illustrata interattiva con 14 problemi di matematica e fisica sullo spazio e sul tempo.
+
+Online su [bradwave.github.io/spaziotempo](https://bradwave.github.io/spaziotempo/).

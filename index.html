@@ -14,81 +14,32 @@
     <!-- Mappa con pulsanti -->
 
     <div class="map-container">
-        <div class="interactive-img-container">
-            <img class="map-image" src="imgs/mappa.jpg">
-        </div>
-        <div class="button-container">
-            <button id="cubo" class="js-modal-trigger" data-target="modal-js-cubo" tooltip="Viaggi cubici">
-                1
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="liguria" class="js-modal-trigger" data-target="modal-js-liguria" tooltip="Cinematica ligure">
-                2
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="soccorso" class="js-modal-trigger" data-target="modal-js-soccorso" tooltip="Soccorso in mare">
-                3
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="cappelli" class="js-modal-trigger" data-target="modal-js-cappelli"
-                tooltip="Indovinello dei cappelli">
-                4
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="scacchi" class="js-modal-trigger" data-target="modal-js-scacchi" tooltip="Scacchi matti">
-                5
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="mucche" class="js-modal-trigger" data-target="modal-js-mucche" tooltip="Mucche saltellanti">
-                6
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="tempo" class="js-modal-trigger" data-target="modal-js-tempo" tooltip="Magici viaggi nel tempo">
-                7
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="fascia" class="js-modal-trigger" data-target="modal-js-fascia" tooltip="La fascia">
-                8
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="bosco" class="js-modal-trigger" data-target="modal-js-bosco" tooltip="Il bosco incantato">
-                9
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="orso" class="js-modal-trigger" data-target="modal-js-orso" tooltip="L'orso">
-                10
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="radice" class="js-modal-trigger" data-target="modal-js-radice" tooltip="Radice di 3">
-                11
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="strade" class="js-modal-trigger" data-target="modal-js-strade"
-                tooltip="Geometria a Geometropoli">
-                12
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="alfabeto" class="js-modal-trigger" data-target="modal-js-alfabeto" tooltip="Distanza letterale">
-                13
-            </button>
-        </div>
-        <div class="button-container">
-            <button id="triangolo" class="js-modal-trigger" data-target="modal-js-triangolo"
-                tooltip="Un'acuta divisione">
-                14
-            </button>
+        <div class="map-stage">
+            <div class="interactive-img-container">
+                <picture>
+                    <source srcset="imgs/mappa.webp" type="image/webp">
+                    <img class="map-image" src="imgs/mappa.jpg" alt="Mappa dei problemi sullo spazio e sul tempo" width="2400" height="1200" decoding="async" fetchpriority="high">
+                </picture>
+            </div>
+            <button id="cubo" class="js-modal-trigger" data-target="modal-js-cubo" tooltip="Viaggi cubici">1</button>
+            <button id="liguria" class="js-modal-trigger" data-target="modal-js-liguria" tooltip="Cinematica ligure">2</button>
+            <button id="soccorso" class="js-modal-trigger" data-target="modal-js-soccorso" tooltip="Soccorso in mare">3</button>
+            <button id="cappelli" class="js-modal-trigger" data-target="modal-js-cappelli" tooltip="Indovinello dei cappelli">4</button>
+            <button id="scacchi" class="js-modal-trigger" data-target="modal-js-scacchi" tooltip="Scacchi matti">5</button>
+            <button id="mucche" class="js-modal-trigger" data-target="modal-js-mucche" tooltip="Mucche saltellanti">6</button>
+            <button id="tempo" class="js-modal-trigger" data-target="modal-js-tempo" tooltip="Magici viaggi nel tempo">7</button>
+            <button id="fascia" class="js-modal-trigger" data-target="modal-js-fascia" tooltip="La fascia">8</button>
+            <button id="bosco" class="js-modal-trigger" data-target="modal-js-bosco" tooltip="Il bosco incantato">9</button>
+            <button id="orso" class="js-modal-trigger" data-target="modal-js-orso" tooltip="L'orso">10</button>
+            <button id="radice" class="js-modal-trigger" data-target="modal-js-radice" tooltip="Radice di 3">11</button>
+            <button id="strade" class="js-modal-trigger" data-target="modal-js-strade" tooltip="Geometria a Geometropoli">12</button>
+            <button id="alfabeto" class="js-modal-trigger" data-target="modal-js-alfabeto" tooltip="Distanza letterale">13</button>
+            <button id="triangolo" class="js-modal-trigger" data-target="modal-js-triangolo" tooltip="Un'acuta divisione">14</button>
+            <div class="map-hud" aria-live="polite">
+                <span class="hud-dot" aria-hidden="true"></span>
+                <span id="hud-count">0 / 14</span>
+                <button id="hud-reset" type="button" class="hud-reset is-hidden">reset</button>
+            </div>
         </div>
     </div>
 
@@ -108,7 +59,7 @@
                     Qual è la distanza minima che deve percorrere una formichina per
                     raggiungere l'altra?
                 </div>
-                <img src="imgs/quiz/cubo.jpg" class="centered" width="70%">
+                <img src="imgs/quiz/cubo.webp" class="centered" width="70%" loading="lazy" decoding="async">
             </div>
         </div>
         <button class="modal-close is-large" aria-label="close"></button>
@@ -167,7 +118,7 @@
                         sulla linea della costa — il bagnante ha coordinate \((0, 40)\) e Nando ha coordinate \((100,
                         -40)\). Nando riesce a correre alla velocità di \(4 \textrm{ m/s}\) e nuotare alla velocità di
                         \(2 \text{ m/s}\).
-                        <img src="imgs/quiz/soccorso.jpg" class="centered" width="90%">
+                        <img src="imgs/quiz/soccorso.webp" class="centered" width="90%" loading="lazy" decoding="async">
                     </div>
                     <div class="question">
                         <span>
@@ -275,7 +226,7 @@
                     dall'impulso, saltano! Per semplicità, si supponga la velocità della luce pari a \(300 \, 000 \text{
                     km/s}\) e si supponga che il contadino, le tre mucche e Albert siano equispaziati, alla distanza di
                     \(300 \, 000 \textrm{ km}\) l'uno dell'altro, come illustrato in figura.
-                    <img src="imgs/quiz/mucche.jpg" class="centered" width="100%">
+                    <img src="imgs/quiz/mucche.webp" class="centered" width="100%" loading="lazy" decoding="async">
                 </div>
                 <div class="question">
                     <span>
@@ -324,7 +275,7 @@
                     Immaginate che la terra sia perfettamente sferica e che intorno all'equatore sia stata disposta una
                     fascia aderente. La fascia viene allungata di un metro e sistemata in modo che ogni suo punto si
                     trovi alla stessa altezza rispetto alla superficie terrestre, come un anello intorno al pianeta.
-                    <img src="imgs/quiz/fascia.jpg" class="centered" width="70%">
+                    <img src="imgs/quiz/fascia.webp" class="centered" width="70%" loading="lazy" decoding="async">
                 </div>
                 <div class="question">
                     <span>
@@ -385,7 +336,7 @@
                     m}\), il secondo giorno si divide in tre parti uguali il segmento e si sostituisce la parte centrale
                     con due segmenti uguali (come due lati di un triangolo equilatero). Il giorno successivo si ripete
                     questa procedura su tutti i segmenti, e così via…
-                    <img src="imgs/quiz/bosco.jpg" class="centered" width="80%">
+                    <img src="imgs/quiz/bosco.webp" class="centered" width="80%" loading="lazy" decoding="async">
                 </div>
                 <div class="question">
                     <span>
@@ -431,7 +382,7 @@
                         quadrati, tutti identici tra loro, di lato \(100 \textrm{ m}\). Gli incroci sono identificati da
                         un
                         sistema di coordinate cartesiane, orientato come in figura.
-                        <img src="imgs/quiz/strade.jpg" class="centered" width="80%">
+                        <img src="imgs/quiz/strade.webp" class="centered" width="80%" loading="lazy" decoding="async">
                         Gli abitanti di Geometropoli misurano la distanza tra due incroci non in linea d'aria ma come lo
                         spazio che bisogna percorrere per dirigersi da un incrocio all'altro spostandosi lungo il
                         reticolo
@@ -553,17 +504,17 @@
         <button class="modal-close is-large" aria-label="close"></button>
     </div>
 
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script>
-        MathJax = {
+        window.MathJax = {
             loader: { load: ['[tex]/mathtools', '[tex]/newcommand'] },
             tex: {
                 packages: { '[+]': ['mathtools', 'newcommand'] },
                 inlineMath: [['\\(', '\\)']],
                 tags: 'ams',
             }
-        }
+        };
     </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
     <script src="js/page-manager.js"></script>
 </body>
 

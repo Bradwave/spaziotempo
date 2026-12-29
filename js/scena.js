@@ -854,6 +854,70 @@ const Scena = (() => {
     }
     let fish = null;
 
+    /* ---- Leaves ---- */
+
+    // Colours, then the crowns they come from: x, y, half width, half height
+    const GREEN = ['#a9c957', '#cfd96c', '#ecc04a', '#e58f3a'], RED = ['#ecb54c', '#ec7a3c', '#f3dc9c', '#c9d05e'];
+    const woods = [
+        [GREEN, [2560, 1530, 150, 90], [2840, 1550, 150, 110], [2700, 1600, 200, 60]],
+        [GREEN, [3130, 1510, 110, 90], [3400, 1450, 190, 80]],
+        [GREEN, [2900, 1900, 150, 80], [3180, 1950, 190, 80], [3500, 1920, 170, 60]],
+        [GREEN, [3800, 1670, 110, 100], [3960, 1620, 70, 60]],
+        [GREEN, [2040, 320, 180, 90], [1770, 370, 60, 60]],
+        [RED, [990, 610, 130, 90], [1290, 600, 210, 80], [1560, 720, 100, 110], [1270, 800, 170, 90]]
+    ];
+    const woodAt = (x, y) => woods.find(([, ...crowns]) => crowns.some(([a, b, w, h]) => Math.hypot((x - a) / w, (y - b) / h) < 1.15));
+    let shaken = null;      // the tree someone touched: x, y, colours
+
+    // One leaf, `t` seconds after it lets go: the wind takes it to the right, it flutters, lands and fades
+    function leaf(x, y, t, n, colors, push = 1) {
+        const life = 5 + rnd(n) * 2.6, land = life - 1.3, f = Math.min(t, land) / land;
+        if (t < 0 || t > life) return;
+        const far = (330 + rnd(n + 1) * 330) * push, drop = 110 + rnd(n + 2) * 130;
+        // some of them go round once on the way
+        const loop = rnd(n + 3) > 0.55 ? 2 * PI * soft((f - 0.25) / 0.35) : 0, r = 34 + rnd(n + 4) * 22;
+        const sway = t * (2 + rnd(n + 5)) + n, calmed = 1 - soft((f - 0.8) * 5);
+        const px = x + far * (f * f * 0.45 + f * 0.55) + sin(loop) * r, py = y + drop * f * f + cos(sway) * 13 * calmed * soft(f * 4) - 40 * sin(f * PI) - (1 - cos(loop)) * r;
+        const size = (0.8 + rnd(n + 6) * 0.45) * soft(t * 3), color = colors[Math.floor(rnd(n + 7) * colors.length)];
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(sin(sway) * 0.7 * calmed + loop + rnd(n + 8) * 6 + f * 3);
+        ctx.scale(size, size * (0.5 + 0.5 * Math.abs(cos(sway * 0.8 * calmed + rnd(n + 9)))));
+        ctx.globalAlpha = Math.min(1, (life - t) / 0.9);
+        ctx.fillStyle = shade(color);
+        ctx.beginPath();
+        ctx.moveTo(17, 0);
+        ctx.bezierCurveTo(8, -13, -9, -14, -14, -3);
+        ctx.lineTo(-22, -1);
+        ctx.lineTo(-22, 2);
+        ctx.lineTo(-14, 3);
+        ctx.bezierCurveTo(-9, 14, 8, 13, 17, 0);
+        ctx.fill();
+        // the half in the shade
+        ctx.globalAlpha *= 0.22;
+        ctx.fillStyle = '#4a2412';
+        ctx.beginPath();
+        ctx.moveTo(17, 0);
+        ctx.bezierCurveTo(8, 13, -9, 14, -14, 3);
+        ctx.quadraticCurveTo(0, 3, 17, 0);
+        ctx.fill();
+        ctx.restore();
+    }
+    const GUST = 12;
+    function leaves() {
+        woods.forEach(([colors, ...crowns], w) => {
+            // a gust through each wood now and then, a few leaves in between
+            const t = T + w * 4.3, now = Math.floor(t / GUST);
+            for (let g = now - 1; g <= now; g++) for (let i = 0; i < 20; i++) {
+                const n = g * 31.7 + i * 5.3 + w * 77, c = crowns[Math.floor(rnd(n + 20) * crowns.length)], a = rnd(n + 21) * 2 * PI, d = Math.sqrt(rnd(n + 22));
+                const born = i < 15 ? rnd(n + 23) * 2.2 + (c[0] - crowns[0][0]) / 400 : 3 + rnd(n + 23) * 8;
+                leaf(c[0] + cos(a) * d * c[2], c[1] + sin(a) * d * c[3], t - g * GUST - born, n, colors, i < 15 ? 1 : 0.5);
+            }
+        });
+        const t = since('foglie', 8);
+        if (t >= 0 && shaken) for (let i = 0; i < 12; i++) leaf(shaken[0] + (rnd(i + 60) - 0.5) * 110, shaken[1] + (rnd(i + 80) - 0.5) * 80, t - rnd(i + 40) * 0.5, i * 3.7 + 500, shaken[2], 0.55);
+    }
+
     // Only at night: the moon, a shooting star, fireflies
     const meadows = [[3330, 1650, 330, 150], [1500, 1215, 170, 60], [880, 480, 150, 80], [2100, 560, 260, 110], [2620, 1560, 260, 130], [3000, 1960, 260, 90]];
     function nightLife() {
@@ -1070,6 +1134,7 @@ const Scena = (() => {
         ctx.clip();
         nightLife();
         particles();
+        leaves();
         rocket();
         redCar();
         blueCar();
@@ -1236,6 +1301,12 @@ const Scena = (() => {
             fish = [x, y];
             start('pesce');
             ring(x, y, 46, '#ffffff', 2);
+            return;
+        }
+        const wood = woodAt(x, y);
+        if (wood) {
+            shaken = [x, y, wood[0]];
+            start('foglie');
         } else ring(x, y, 26, '#ffffff', 2);
     }
     const sea = (x, y) => {

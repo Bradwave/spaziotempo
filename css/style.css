@@ -1,4 +1,4 @@
-/* SpazioTempo: the drawing is the page. Light only, in the style of bradwave.github.io */
+/* SpazioTempo: the drawing is the page. Day and night, in the style of bradwave.github.io */
 
 @font-face {
     font-family: "Space Grotesk";
@@ -40,6 +40,11 @@
     --sign-ink: #05080A;
     --acute: #CFE6C8;
     --obtuse: #FBE3DB;
+    --sabbia: #E4CD83;
+    --sabbia-2: #C9AC5C;
+    --prato: #3FA64B;
+    --mura: #8A5F4C;
+    --vetro: #8FB4C4;
     --moon: block;
     --sun: none;
     --bar: 2.75rem;
@@ -62,6 +67,11 @@
     --on-accent: #111315;
     --acute: #1F3D27;
     --obtuse: #46211A;
+    --sabbia: #6B6352;
+    --sabbia-2: #524B3E;
+    --prato: #1E5C2E;
+    --mura: #3A2F38;
+    --vetro: #FFC965;
     --moon: none;
     --sun: block;
 }
@@ -267,7 +277,8 @@ a {
     background: #D9BF80 url("../imgs/mappa.jpg") no-repeat center / cover;
 }
 
-.senza-gl #tempo-mappa {
+.senza-gl #tempo-mappa,
+body:has(.senza-gl) .notturni {
     display: none;
 }
 
@@ -521,13 +532,15 @@ input[type="range"]::-moz-range-thumb {
     font-style: italic;
 }
 
-[data-theme="dark"] .corpo img {
-    filter: brightness(0.9);
+:root:not([data-theme="dark"]) .di-notte,
+[data-theme="dark"] .corpo .di-giorno {
+    display: none;
 }
 
 .corpo img {
     display: block;
     width: 100%;
+    height: auto;
     max-height: 15rem;
     margin: 0.4rem auto 1rem;
     object-fit: contain;
@@ -750,22 +763,34 @@ input[type="range"]::-moz-range-thumb {
     color: var(--bg);
 }
 
-/* Little scenes keep their daylight colours, a bit softer in the dark */
-.tavola.giorno {
-    --ink: #05080A;
-    --muted: #585B5F;
+/* The characters of the drawing, in the light of the hour */
+[data-theme="dark"] .attore {
+    filter: brightness(0.82) saturate(0.88);
 }
 
-[data-theme="dark"] .tavola.giorno {
-    filter: brightness(0.86);
+[data-theme="dark"] .attore.scura {
+    filter: brightness(2.3) contrast(0.75);
 }
 
-[data-theme="dark"] .cielo {
-    filter: brightness(0.7);
+[data-theme="dark"] .casella {
+    filter: brightness(0.66);
 }
 
 [data-theme="dark"] .faccia {
-    filter: brightness(0.5);
+    filter: brightness(0.55);
+}
+
+.tavola .scuro {
+    fill: var(--ink);
+}
+
+.incantato {
+    stroke: #C84A54;
+}
+
+[data-theme="dark"] .incantato {
+    stroke: #AAF0FF;
+    filter: drop-shadow(0 0 3px #3CBEEB);
 }
 
 .gioco .barra input[type="range"] {
@@ -807,7 +832,6 @@ input[type="range"]::-moz-range-thumb {
 
 .corpo h3 {
     display: flex;
-    justify-content: space-between;
     align-items: baseline;
     margin: 0 0 0.5rem;
     font-size: 1.02rem;
@@ -815,7 +839,15 @@ input[type="range"]::-moz-range-thumb {
     color: var(--ink);
 }
 
+.corpo h3 .ic {
+    width: 1.05rem;
+    height: 1.05rem;
+    margin-right: 0.4rem;
+    align-self: center;
+}
+
 .corpo h3 span {
+    margin-left: auto;
     font: 400 0.8rem var(--mono);
     color: var(--muted);
 }

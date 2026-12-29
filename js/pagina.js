@@ -191,11 +191,19 @@
 
     /* ---- Notebook ---- */
 
+    const BY_DAY = TESORI.filter(t => !t.notte), BY_NIGHT = TESORI.filter(t => t.notte);
+    const count = list => `${list.filter(t => found.has(t.id)).length}/${list.length}`;
+
     const picture = new Image();
     picture.src = 'imgs/disegno.webp';
     function thumb(t) {
         const c = document.createElement('canvas'), s = Math.max(t.r * 2.3, 90), k = 4096 / 4200;
         c.width = c.height = 160;
+        if (t.notte) {
+            const show = () => c.getContext('2d').drawImage(Scena.portrait(t.id, t.at, Math.max(t.r * 3, 90), picture, 160), 0, 0);
+            Promise.all([picture, Scena.people].map(i => i.decode())).then(show).catch(() => { });
+            return c;
+        }
         const draw = () => c.getContext('2d').drawImage(picture, (Math.min(4200 - s, Math.max(0, t.at[0] - s / 2))) * k, Math.max(0, t.at[1] - s / 2) * k, s * k, s * k, 0, 0, 160, 160);
         picture.complete ? draw() : picture.addEventListener('load', draw, { once: true });
         return c;
@@ -209,18 +217,23 @@
         Scena.focus.on = false;
         const some = solved.size || visited.size || found.size;
         sheet.innerHTML = head('Taccuino') + `<div class="corpo">
-            <h3>Da trovare nel disegno <span>${found.size}/${TESORI.length}</span></h3>
+            <h3>Da trovare nel disegno <span>${count(BY_DAY)}</span></h3>
             <ul class="tesori"></ul><p class="indizio"></p>
+            <div class="notturni"><h3>${icon('luna')}Solo di notte <span>${count(BY_NIGHT)}</span></h3>
+            <ul class="tesori"></ul><p class="indizio"></p></div>
             <h3>Problemi <span>${solved.size}/${PROBLEMI.length}</span></h3>
             <ul class="elenco">${PROBLEMI.map((p, i) => `<li class="${solved.has(p.id) ? 'risolto' : ''}"><button type="button" data-p="${p.id}"><span class="numero">${i + 1}</span>${p.titolo}<small>${solved.has(p.id) ? 'risolto' : visited.has(p.id) ? 'letto' : ''}</small></button></li>`).join('')}</ul>
             ${some ? '<button type="button" class="btn" id="b-zero">Ricomincia da capo</button>' : ''}</div>`;
         cover();
-        const ul = sheet.querySelector('.tesori'), hint = sheet.querySelector('.indizio');
+        const lists = [...sheet.querySelectorAll('.tesori')], hints = [...sheet.querySelectorAll('.indizio')];
+        const usual = ['Tocca un punto interrogativo per leggere un indizio, poi cerca nel disegno e tocca ciò che trovi.', Scena.isNight ? 'Queste si vedono solo adesso, con il buio.' : 'Queste escono con il buio: accendi la notte con la luna in alto.'];
         const pick = (t, b, fly) => {
             clue = t.id;
-            ul.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-            hint.innerHTML = found.has(t.id) ? `<b>${t.nome}.</b> ${t.indizio}` : t.indizio;
-            if (fly && found.has(t.id)) {
+            lists.forEach(l => l.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)));
+            hints.forEach((h, i) => { h.textContent = usual[i]; });
+            hints[t.notte ? 1 : 0].innerHTML = found.has(t.id) ? `<b>${t.nome}.</b> ${t.indizio}` : t.indizio;
+            if (t.notte && !Scena.isNight) hints[1].append(' Si vede solo di notte.');
+            else if (fly && found.has(t.id)) {
                 Scena.flyTo(...t.at, 420);
                 setTimeout(() => Scena.start(t.id), Scena.calm ? 0 : 1200);
             }
@@ -233,10 +246,10 @@
             got ? b.append(thumb(t)) : b.append('?');
             b.addEventListener('click', () => pick(t, b, true));
             li.append(b);
-            ul.append(li);
+            lists[t.notte ? 1 : 0].append(li);
             if (t.id === clue) pick(t, b);
         });
-        if (!clue || !hint.textContent) hint.textContent = 'Tocca un punto interrogativo per leggere un indizio, poi cerca nel disegno e tocca ciò che trovi.';
+        hints.forEach((h, i) => { if (!h.textContent) h.textContent = usual[i]; });
         const zero = $('b-zero');
         if (zero) zero.addEventListener('click', () => {
             if (zero.dataset.sure) { visited.clear(); solved.clear(); found.clear(); clue = null; save(); notebook(); }
@@ -271,7 +284,7 @@
     }
 
     Scena.onTap = (x, y) => {
-        const near = TESORI.map(t => [t, Math.hypot(t.at[0] - x, t.at[1] - y) / Math.max(t.r, 15 / Scena.cam.z)]).filter(t => t[1] < 1).sort((a, b) => a[1] - b[1])[0];
+        const near = TESORI.filter(t => !t.notte || Scena.isNight && !stage.classList.contains('senza-gl')).map(t => [t, Math.hypot(t.at[0] - x, t.at[1] - y) / Math.max(t.r, 15 / Scena.cam.z)]).filter(t => t[1] < 1).sort((a, b) => a[1] - b[1])[0];
         if (!near) return false;
         const t = near[0];
         Scena.start(t.id);
@@ -279,8 +292,9 @@
             found.add(t.id);
             save();
             [60, 110].forEach((r, i) => setTimeout(() => Scena.ring(...t.at, r, i ? '#ffffff' : '#C22A12', 5, 1), i * 150));
-            say('Trovato! ' + t.nome, `${found.size}/${TESORI.length}`);
-            if (found.size === TESORI.length) say('Hai trovato tutto quello che si nascondeva nel disegno.', '', 6000);
+            const group = t.notte ? BY_NIGHT : BY_DAY;
+            say('Trovato! ' + t.nome, count(group));
+            if (group.every(g => found.has(g.id))) say(t.notte ? 'Hai trovato tutto quello che esce di notte.' : 'Hai trovato tutto quello che si nascondeva nel disegno.', '', 6000);
             if (open === 'taccuino') { clue = t.id; notebook(); }
         }
         return true;
@@ -342,8 +356,9 @@
     $('b-notte').addEventListener('click', () => {
         const root = document.documentElement;
         root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-        try { localStorage.setItem('bradwave-theme', root.dataset.theme); } catch (e) { }
+        try { localStorage.setItem('spaziotempo-luce', root.dataset.theme === 'dark' ? 'notte' : 'giorno'); } catch (e) { }
         light();
+        if (open === 'taccuino') notebook();
     });
     light(true);
     $('b-piu').addEventListener('click', () => zoom(1.5));

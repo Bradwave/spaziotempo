@@ -4,7 +4,7 @@ const PROBLEMI = [
     {
         id: 'cubo', titolo: 'Viaggi cubici', segno: [452, 1236], vista: [450, 1470, 700], tocco: 'cubo', gioco: 'cubo',
         testo: `<p>Due formichine sono su un cubo che ha lo spigolo lungo 10&nbsp;cm. Le due formichine si trovano su due vertici opposti del cubo.</p>
-            <img src="imgs/quiz/cubo.webp" width="1200" height="1048" alt="Un cubo con due formiche su vertici opposti">`,
+            <img class="di-giorno" src="imgs/quiz/cubo.webp" loading="lazy" width="1200" height="1048" alt="Un cubo con due formiche su vertici opposti"><img class="di-notte" src="imgs/quiz/cubo-notte.webp" loading="lazy" width="1200" height="1048" alt="Un cubo con due formiche su vertici opposti">`,
         domanda: `<p>Qual è la distanza minima che deve percorrere una formichina per raggiungere l'altra?</p>`,
         campo: { unita: 'cm', ok: v => Math.abs(v - Math.sqrt(500)) < 0.1, vicino: v => Math.abs(v - Math.sqrt(300)) < 0.1 ? 'Così attraverserebbe il cubo: le formichine camminano, non scavano.' : Math.abs(v - 10 - Math.sqrt(200)) < 0.1 || v === 30 ? 'Si può fare di meglio.' : '' }
     },
@@ -17,7 +17,7 @@ const PROBLEMI = [
     {
         id: 'soccorso', titolo: 'Soccorso in mare', segno: [1890, 1840], vista: [1850, 1800, 720], tocco: 'soccorso', gioco: 'soccorso',
         testo: `<p>Il bagnino Nando è appostato sulla sua torretta quando avvista con il suo binocolo un bagnante in difficoltà. Rispetto al sistema di riferimento riportato in figura — dove l'asse <var>x</var> giace sulla linea della costa — il bagnante ha coordinate (0,&nbsp;40) e Nando ha coordinate (100,&nbsp;−40). Nando riesce a correre alla velocità di 4&nbsp;m/s e nuotare alla velocità di 2&nbsp;m/s.</p>
-            <img src="imgs/quiz/soccorso.webp" width="1200" height="919" alt="Il mare, la spiaggia e gli assi cartesiani: il bagnante è in acqua, Nando sulla torretta">`,
+            <img class="di-giorno" src="imgs/quiz/soccorso.webp" loading="lazy" width="1200" height="919" alt="Il mare, la spiaggia e gli assi cartesiani: il bagnante è in acqua, Nando sulla torretta"><img class="di-notte" src="imgs/quiz/soccorso-notte.webp" loading="lazy" width="1200" height="919" alt="Il mare, la spiaggia e gli assi cartesiani: il bagnante è in acqua, Nando sulla torretta">`,
         domanda: `<p>In quale punto Nando si deve tuffare in mare per raggiungere il bagnante nel minor tempo possibile?</p>`,
         scelte: [['(0, 0)'], ['(20, 0)', true], ['(40, 0)'], ['(50, 0)'], ['(100, 0)']]
     },
@@ -37,7 +37,7 @@ const PROBLEMI = [
     {
         id: 'mucche', titolo: 'Mucche saltellanti', segno: [2800, 1196], vista: [2800, 1270, 760], tocco: 'mucca1', gioco: 'mucche',
         testo: `<p>Considerate la seguente ipotetica situazione. Tre mucche — una gialla, una rossa e una blu — si trovano in prossimità di un filo di recinzione elettrificato. Ad un'estremità del filo si trova un contadino, mentre dall'altra il giovane Albert. Un impulso elettrico attraversa il filo alla velocità della luce, partendo dal contadino e diretto verso Albert. Quando le mucche sono raggiunte dall'impulso, saltano! Per semplicità, si supponga la velocità della luce pari a 300&nbsp;000&nbsp;km/s e si supponga che il contadino, le tre mucche e Albert siano equispaziati, alla distanza di 300&nbsp;000&nbsp;km l'uno dell'altro, come illustrato in figura.</p>
-            <img src="imgs/quiz/mucche.webp" width="1200" height="462" alt="Il contadino, la mucca gialla, la rossa, la blu e Albert, in fila a 300 000 km l'uno dall'altro">`,
+            <img class="di-giorno" src="imgs/quiz/mucche.webp" loading="lazy" width="1200" height="462" alt="Il contadino, la mucca gialla, la rossa, la blu e Albert, in fila a 300 000 km l'uno dall'altro"><img class="di-notte" src="imgs/quiz/mucche-notte.webp" loading="lazy" width="1200" height="462" alt="Il contadino, la mucca gialla, la rossa, la blu e Albert, in fila a 300 000 km l'uno dall'altro">`,
         domanda: `<p>In quale ordine il contadino vede saltare le tre mucche? In quale ordine le vede saltare il giovane Albert?</p>`
     },
     {
@@ -49,14 +49,14 @@ const PROBLEMI = [
     {
         id: 'fascia', titolo: 'La fascia', segno: [598, 238], vista: [780, 760, 1250], gioco: 'fascia',
         testo: `<p>Immaginate che la terra sia perfettamente sferica e che intorno all'equatore sia stata disposta una fascia aderente. La fascia viene allungata di un metro e sistemata in modo che ogni suo punto si trovi alla stessa altezza rispetto alla superficie terrestre, come un anello intorno al pianeta.</p>
-            <img src="imgs/quiz/fascia.webp" width="1200" height="1149" alt="La Terra con la fascia gialla e gli animali">`,
+            <img class="di-giorno" src="imgs/quiz/fascia.webp" loading="lazy" width="1200" height="1149" alt="La Terra con la fascia gialla e gli animali"><img class="di-notte" src="imgs/quiz/fascia-notte.webp" loading="lazy" width="1200" height="1149" alt="La Terra con la fascia gialla e gli animali">`,
         domanda: `<p>Indicate quale/i tra i seguenti animali riescono a passare sotto la fascia. Più di una risposta può essere corretta.</p>`,
         scelte: [['Una pulce', true], ['Un topolino', true], ['Un gattino', true], ['Una capra']], piu: true
     },
     {
         id: 'bosco', titolo: 'Il bosco incantato', segno: [1262, 590], vista: [1250, 700, 780], tocco: 'coniglio', gioco: 'bosco',
         testo: `<p>Un sentiero del bosco incantato cambia ogni giorno. Il primo giorno è un segmento lungo 100&nbsp;m, il secondo giorno si divide in tre parti uguali il segmento e si sostituisce la parte centrale con due segmenti uguali (come due lati di un triangolo equilatero). Il giorno successivo si ripete questa procedura su tutti i segmenti, e così via…</p>
-            <img src="imgs/quiz/bosco.webp" width="1200" height="919" alt="Il sentiero nei primi tre giorni">`,
+            <img class="di-giorno" src="imgs/quiz/bosco.webp" loading="lazy" width="1200" height="919" alt="Il sentiero nei primi tre giorni"><img class="di-notte" src="imgs/quiz/bosco-notte.webp" loading="lazy" width="1200" height="919" alt="Il sentiero nei primi tre giorni">`,
         domanda: `<p>Un topolino percorre tutti i giorni il sentiero per andare a scuola. Se oggi è il primo giorno, e quindi percorre 100&nbsp;m, quanta strada percorrerà il quarto giorno?</p>`,
         campo: { unita: 'm', ok: v => Math.abs(v - 6400 / 27) < 0.6, vicino: v => Math.abs(v - 1600 / 9) < 0.6 ? 'Questo è il terzo giorno.' : Math.abs(v - 25600 / 81) < 0.6 ? 'Questo è il quinto giorno.' : '' }
     },
@@ -121,5 +121,12 @@ const TESORI = [
     { id: 'farfalla', nome: 'La farfalla azzurra', indizio: 'Un battito d’ali vicino al bosco incantato. Chissà dove scoppierà un uragano.', at: [925, 512], r: 36 },
     { id: 'asino', nome: 'L’asino', indizio: 'Guarda le mucche saltare, da lontano, e non si scompone.', at: [2600, 1010], r: 55 },
     { id: 'escursionista', nome: 'L’escursionista', indizio: 'Ha seguito i segni bianchi e rossi fin lassù.', at: [4095, 1532], r: 65 },
-    { id: 'pozzo', nome: 'Il pozzo', indizio: 'Tra le torri e il deserto: qui un sasso misura la profondità cadendo.', at: [4128, 862], r: 42 }
+    { id: 'pozzo', nome: 'Il pozzo', indizio: 'Tra le torri e il deserto: qui un sasso misura la profondità cadendo.', at: [4128, 862], r: 42 },
+    // These come out only at night
+    { id: 'tenda', nome: 'Il bivacco', indizio: 'C’è chi dorme in quota, sotto le stelle. La luce è ancora accesa.', at: [885, 128], r: 45, notte: true },
+    { id: 'gufo', nome: 'Il gufo', indizio: 'Due occhi gialli tra i rami più scuri. Di giorno sono chiusi.', at: [856, 226], r: 32, notte: true },
+    { id: 'fantasma', nome: 'Il fantasma del castello', indizio: 'Passa attraverso i muri, ma preferisce i tetti della scuola di magia.', at: [128, 448], r: 50, notte: true },
+    { id: 'medusa', nome: 'La medusa', indizio: 'Dove l’acqua è più profonda, qualcuno la luce se la fa da sé.', at: [172, 1990], r: 48, notte: true },
+    { id: 'orsa', nome: 'L’Orsa Maggiore', indizio: 'Sette stelle sopra le cime. L’orso rosa la guarda spesso.', at: [1262, 44], r: 70, notte: true },
+    { id: 'lanterna', nome: 'Il topolino con la lanterna', indizio: 'Va a scuola anche quando è buio, lungo il sentiero che cambia ogni giorno.', at: [1196, 662], r: 55, notte: true }
 ];

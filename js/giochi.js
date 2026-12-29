@@ -40,15 +40,32 @@ const GIOCHI = (() => {
         make('rect', { x: -7, y: -7, width: 14, height: 14, fill: color }, g);
         return g;
     };
-    const person = (parent, color, hat) => {
-        const g = make('g', {}, parent);
-        make('path', { d: 'M-6 0V-13H6V0', fill: 'none', stroke: BLACK, 'stroke-width': 4 }, g);
-        make('rect', { x: -9, y: -32, width: 18, height: 21, fill: color }, g);
-        make('circle', { cy: -39, r: 7.5, fill: '#C98F62' }, g);
-        const h = make('path', { d: 'M-8 -41a8 8 0 0 1 16 0h7v3H-8z', fill: hat || 'none' }, g);
-        g.hat = h;
-        return g;
+    /* ---- The characters of the drawing ----
+       Cut out of it and packed in one picture: name: x, y, width, height */
+
+    const CAST = {
+        scuola: [0, 0, 224, 262], cavallo: [226, 0, 136, 223], coniglio: [364, 0, 119, 182], orso: [485, 0, 125, 182], contadino: [612, 0, 80, 172],
+        cartello: [694, 0, 54, 172], albert: [750, 0, 82, 172], capra: [0, 264, 208, 163], nando: [210, 264, 67, 152], sentiero: [279, 264, 126, 152],
+        bagnante: [407, 264, 138, 142], escursionista: [547, 264, 68, 134], mucca0: [617, 264, 175, 132], mucca1: [794, 264, 175, 132], mucca2: [0, 429, 176, 132],
+        formica1: [178, 429, 105, 132], persona0: [285, 429, 67, 132], persona1: [354, 429, 61, 130], formica0: [417, 429, 141, 122], persona3: [560, 429, 52, 117],
+        persona2: [614, 429, 48, 116], rosa: [664, 429, 99, 99], topolino: [765, 429, 142, 84], gatto: [909, 429, 73, 75], h0: [0, 563, 67, 32], h1: [69, 563, 61, 31],
+        tu0: [132, 563, 61, 31], tu1: [195, 563, 61, 31], tu2: [258, 563, 61, 31], h2: [321, 563, 48, 28], h3: [371, 563, 52, 28], capelli: [425, 563, 52, 28]
     };
+    const SHEETS = { attori: ['imgs/attori.webp', 1000, 595], figure: ['imgs/figure.webp', 651, 160] };
+    const TRAVEL = { blu: [109, 0, 65, 54], strega: [258, 0, 98, 101] };
+    // Puts one in a drawing, standing on the origin of its group. `part` keeps only the upper part of it
+    function actor(parent, name, tall, { flip = false, part = 1, x = 0, y = 0, kind = '' } = {}) {
+        const [u, v, w, h] = CAST[name] || TRAVEL[name], [href, W, H] = SHEETS[CAST[name] ? 'attori' : 'figure'], k = tall / h;
+        const g = make('g', { class: 'attore ' + kind }, parent), turn = make('g', flip ? { transform: 'scale(-1 1)' } : {}, g);
+        const box = make('svg', { x: x - w * k / 2, y: y - tall, width: w * k, height: tall * part, viewBox: `${u} ${v} ${w} ${h * part}`, preserveAspectRatio: 'none' }, turn);
+        make('image', { href, width: W, height: H }, box);
+        return g;
+    }
+    // A whole picture as the stage: one for the day, one for the night
+    function stage(svg, name, w, h) {
+        for (const [c, f] of [['di-giorno', name], ['di-notte', name + '-notte']]) make('image', { class: c, href: `imgs/quiz/${f}.webp`, width: w, height: h }, svg);
+    }
+    const stand = (g, x, y, more = '') => set(g, { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)})${more}` });
     // Runs a clock from 0 to end; returns play, stop
     function clock(step) {
         let id = 0, last = 0;
@@ -60,26 +77,38 @@ const GIOCHI = (() => {
     /* ---- Two ants on a cube ---- */
 
     function cubo(box) {
-        const { svg, bar, drag } = frame(box, 'Apri il cubo', 'Due facce distese una accanto all’altra. Trascina il punto in cui la formichina passa dall’una all’altra.', 400, 180, '<span>strada: <output></output> cm</span>');
-        const s = 110, x0 = 20, y0 = 35;
-        for (const i of [0, 1]) make('rect', { x: x0 + i * s, y: y0, width: s, height: s, class: 'faccia', fill: i ? '#7FA9AC' : '#A9D2E4', stroke: '#fff', 'stroke-width': 2 }, svg);
-        const flat = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3 }, svg);
-        const ant = (x, y) => { for (const [d, r] of [[-7, 4], [0, 3], [6, 3.6]]) make('circle', { cx: x + d, cy: y, r, fill: INK }, svg); };
+        const { svg, bar, drag } = frame(box, 'Apri il cubo', 'Due facce distese una accanto all’altra. Trascina il punto in cui la formichina passa dall’una all’altra.', 400, 180, '<button type="button" class="btn">Cammina</button><span>strada: <output></output> cm</span>');
+        const s = 108, x0 = 30, y0 = 52;
+        const paint = make('g', { filter: 'url(#mano)' }, svg);
+        for (const i of [0, 1]) make('rect', { x: x0 + i * s, y: y0, width: s, height: s, class: 'faccia', fill: i ? '#7DA3A7' : '#A8D2E6', stroke: '#E4EEF3', 'stroke-width': 2.5 }, paint);
+        const flat = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3.5, 'stroke-linecap': 'round' }, svg);
         // the same path on the closed cube
-        const Q = (x, y, z) => [262 + x * 7.2 + z * 4.6, 160 - y * 7.2 - z * 4];
-        const face = (p, fill) => make('path', { d: 'M' + p.map(v => Q(...v).map(n => n.toFixed(1)).join(' ')).join('L') + 'z', class: 'faccia', fill, stroke: '#fff', 'stroke-width': 1.5 }, svg);
-        face([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], '#A9D2E4');
-        face([[10, 0, 0], [10, 0, 10], [10, 10, 10], [10, 10, 0]], '#7FA9AC');
-        face([[0, 10, 0], [10, 10, 0], [10, 10, 10], [0, 10, 10]], '#D9E1E8');
-        const solid = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3, 'stroke-linejoin': 'round' }, svg);
-        ant(x0, y0 + s);
-        ant(x0 + 2 * s, y0);
-        ant(...Q(0, 0, 0));
-        ant(...Q(10, 10, 10));
+        const Q = (x, y, z) => [277 + x * 6.4 + z * 3.9, 162 - y * 6.4 - z * 3.4];
+        const face = (p, fill) => make('path', { d: 'M' + p.map(v => Q(...v).map(n => n.toFixed(1)).join(' ')).join('L') + 'z', class: 'faccia', fill, stroke: '#E4EEF3', 'stroke-width': 2 }, paint);
+        face([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], '#A8D2E6');
+        face([[10, 0, 0], [10, 0, 10], [10, 10, 10], [10, 10, 0]], '#7DA3A7');
+        face([[0, 10, 0], [10, 10, 0], [10, 10, 10], [0, 10, 10]], '#D9E0E7');
+        const solid = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+        stand(actor(svg, 'formica1', 34, { kind: 'scura' }), x0 + 2 * s + 9, y0 + 9);
+        stand(actor(svg, 'formica1', 24, { kind: 'scura' }), Q(10, 10, 10)[0] + 7, Q(10, 10, 10)[1] + 7);
+        const ants = [actor(svg, 'formica0', 32, { kind: 'scura' }), actor(svg, 'formica0', 22, { kind: 'scura' })];
         const h = handle(svg, x0 + s, 0);
         const out = bar.querySelector('output');
+        let v = 0;
+        // k: how much of the road the ant has walked
+        const place = k => {
+            const a = Math.hypot(10, v), b = Math.hypot(10, 10 - v), d = k * (a + b), one = d < a, q = one ? d / a : (d - a) / b, step = k % 1 ? Math.abs(Math.sin(d * 2.4)) * 2 : 0;
+            stand(ants[0], x0 + s * (one ? q : 1 + q) - 4, y0 + s - (one ? v * q : v + (10 - v) * q) / 10 * s + 3 - step);
+            const p = one ? Q(10 * q, v * q, 0) : Q(10, v + (10 - v) * q, 10 * q);
+            stand(ants[1], p[0] - 3, p[1] + 2 - step * 0.7);
+        };
+        let k = 0;
+        const c = clock(dt => { k = Math.min(1, k + dt * 5 / (Math.hypot(10, v) + Math.hypot(10, 10 - v))); place(k); if (k === 1) return false; });
+        bar.querySelector('.btn').addEventListener('click', () => { k = 0; c.play(); });
         const go = y => {
-            const v = clamp((y0 + s - y) / s * 10, 0, 10);
+            v = clamp((y0 + s - y) / s * 10, 0, 10);
+            c.stop();
+            place(0);
             set(h, { transform: `translate(${x0 + s} ${y0 + s - v / 10 * s})` });
             set(flat, { d: `M${x0} ${y0 + s}L${x0 + s} ${y0 + s - v / 10 * s}L${x0 + 2 * s} ${y0}` });
             set(solid, { d: 'M' + [Q(0, 0, 0), Q(10, v, 0), Q(10, 10, 10)].map(p => p.join(' ')).join('L') });
@@ -87,46 +116,44 @@ const GIOCHI = (() => {
         };
         drag(h, (x, y) => go(y));
         go(y0 + 12);
+        return c.stop;
     }
 
     /* ---- The lifeguard ---- */
 
     function soccorso(box) {
-        const { svg, q, drag } = frame(box, 'Scegli dove tuffarti', 'Trascina il punto sulla riva, poi fai partire Nando.', 400, 250,
+        const { svg, q, drag } = frame(box, 'Scegli dove tuffarti', 'Trascina il punto sulla riva, poi fai partire Nando.', 400, 306,
             '<button type="button" class="btn">Via!</button><span>corsa <output id="g1"></output> + nuoto <output id="g2"></output> = <output id="g3"></output> s</span>');
-        svg.classList.add('giorno');
-        const X = x => 50 + x * 3, Y = y => 125 - y * 2.55;
-        make('rect', { width: 400, height: 125, fill: '#7CCBD3' }, svg);
-        make('rect', { y: 125, width: 400, height: 125, fill: '#EBCB85' }, svg);
-        make('path', { d: 'M0 125q20 -7 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0', fill: 'none', stroke: '#fff', 'stroke-width': 5 }, svg);
-        for (let x = 0; x <= 100; x += 20) { make('path', { d: `M${X(x)} 121v8`, stroke: INK, 'stroke-width': 1.5 }, svg); set(make('text', { x: X(x), y: 145, 'text-anchor': 'middle' }, svg), {}).textContent = x; }
+        const X = x => 70.7 + x * 2.06, Y = y => 160 - y * 1.7, seat = [268.4, 237.4];
+        stage(svg, 'riva', 400, 306.3);
+        for (let x = 0; x <= 100; x += 20) { make('path', { d: `M${X(x)} 156v8`, stroke: INK, 'stroke-width': 1.8 }, svg); if (x) make('text', { x: X(x), y: 178, 'text-anchor': 'middle', class: 'scuro' }, svg).textContent = x; }
         const run = make('path', { stroke: INK, 'stroke-width': 2.5, 'stroke-dasharray': '6 5', fill: 'none' }, svg);
         const swim = make('path', { stroke: '#fff', 'stroke-width': 3, 'stroke-dasharray': '6 5', fill: 'none' }, svg);
-        const sw = make('g', { transform: `translate(${X(0)} ${Y(40)})` }, svg);
-        make('path', { d: 'M-12 -10L-6 2M12 -10L6 2', stroke: '#E8B48C', 'stroke-width': 4 }, sw);
-        make('circle', { r: 8, fill: '#E8B48C' }, sw);
-        const nando = make('g', {}, svg);
-        make('circle', { r: 11, fill: RED }, nando);
-        make('circle', { cy: -2, r: 6, fill: '#8A5A3A' }, nando);
-        const h = handle(svg, 0, 125);
+        const sw = actor(svg, 'bagnante', 29);
+        const nando = make('g', {}, svg), dry = actor(nando, 'nando', 38.7), wet = actor(nando, 'nando', 38.7, { part: 0.6, y: 18 });
+        make('path', { d: 'M-15 3q7 5 14 1M3 5q8 1 13 -5M-9 9q9 3 17 -2', fill: 'none', stroke: '#D3ECF0', 'stroke-width': 2.2, 'stroke-linecap': 'round' }, wet);
+        const h = handle(svg, 0, 160);
         let x = 72;
         const times = () => [Math.hypot(100 - x, 40) / 4, Math.hypot(x, 40) / 2];
         const place = t => {
-            const [a, b] = times(), k = t < a ? t / a : 1, m = t < a ? 0 : Math.min(1, (t - a) / b);
-            set(nando, { transform: `translate(${X(t < a ? 100 + (x - 100) * k : x * (1 - m))} ${Y(t < a ? -40 * (1 - k) : 40 * m)})` });
+            const [a, b] = times(), dive = t >= a, m = clamp((t - a) / b, 0, 0.93), k = Math.min(1, t / a), step = t ? Math.abs(Math.sin(t * 2.2)) : 0;
+            set(dry, { opacity: dive ? 0 : 1 });
+            set(wet, { opacity: dive ? 1 : 0 });
+            dive ? stand(nando, X(x * (1 - m)), Y(40 * m) + Math.sin(t * 1.4) * 1.5) : stand(nando, seat[0] + (X(x) - seat[0]) * k, seat[1] + (172 - seat[1]) * k - step * 4);
+            stand(sw, X(0), Y(40) + 14.5 + (t ? Math.sin(t * 1.1) * 2 : 0));
         };
         const show = () => {
             const [a, b] = times();
-            set(h, { transform: `translate(${X(x)} 125)` });
-            set(run, { d: `M${X(100)} ${Y(-40)}L${X(x)} 125` });
-            set(swim, { d: `M${X(x)} 125L${X(0)} ${Y(40)}` });
+            set(h, { transform: `translate(${X(x)} 160)` });
+            set(run, { d: `M${X(100)} ${Y(-40)}L${X(x)} 160` });
+            set(swim, { d: `M${X(x)} 160L${X(0)} ${Y(40)}` });
             q('#g1').textContent = num(a);
             q('#g2').textContent = num(b);
             q('#g3').textContent = num(a + b);
         };
         let t = 0;
         const c = clock(dt => { t += dt * 12; place(t); const [a, b] = times(); if (t > a + b) return false; });
-        drag(h, px => { c.stop(); t = 0; x = Math.round(clamp((px - 50) / 3, 0, 100)); show(); place(0); });
+        drag(h, px => { c.stop(); t = 0; x = Math.round(clamp((px - 70.7) / 2.06, 0, 100)); show(); place(0); });
         q('.btn').addEventListener('click', () => { t = 0; c.play(); });
         show();
         place(0);
@@ -136,18 +163,26 @@ const GIOCHI = (() => {
     /* ---- The hats ---- */
 
     function cappelli(box) {
-        const { svg, bar } = frame(box, 'Gioca con loro', 'Le altre quattro persone seguono tutte la stessa strategia, quella giusta. Tu vedi i loro cappelli, non il tuo.', 400, 130, '<button type="button" class="btn" id="si">Passo avanti</button><button type="button" class="btn" id="no">Resto fermo</button><button type="button" class="btn" id="re" hidden>Ancora</button><span role="status"></span>');
-        svg.classList.add('giorno');
-        make('rect', { width: 400, height: 130, fill: '#EBCB85' }, svg);
-        const colors = ['#fff', '#E9862F', '#DBA3BE', '#8CCBD0', '#EDEFF0'];
-        const folk = colors.map((c, i) => person(svg, c));
-        const you = make('text', { x: 40, y: 122, 'text-anchor': 'middle' }, svg);
+        const { svg, bar } = frame(box, 'Gioca con loro', 'Le altre quattro persone seguono tutte la stessa strategia, quella giusta. Tu vedi i loro cappelli, non il tuo.', 400, 150, '<button type="button" class="btn" id="si">Passo avanti</button><button type="button" class="btn" id="no">Resto fermo</button><button type="button" class="btn" id="re" hidden>Ancora</button><span role="status"></span>');
+        make('path', { d: 'M6 46Q100 38 200 43T394 41L396 143Q300 148 200 144T5 145z', fill: 'var(--sabbia)', filter: 'url(#mano)' }, svg);
+        for (const [x, y] of [[82, 60], [161, 132], [243, 57], [325, 135], [372, 62]]) make('ellipse', { cx: x, cy: y, rx: 9, ry: 3.4, fill: 'none', stroke: 'var(--sabbia-2)', 'stroke-width': 2.4 }, svg);
+        // you are seen from behind: you do not know your own hat
+        const tall = n => CAST[n][3] * 0.62;
+        const folk = ['escursionista', 'persona0', 'persona1', 'persona2', 'persona3'].map((n, i) => {
+            const g = make('g', {}, svg);
+            make('ellipse', { cx: 13, cy: -2, rx: 24, ry: 5, fill: 'var(--sabbia-2)' }, g);
+            actor(g, n, tall(n));
+            g.hats = (i ? ['h' + (i - 1)] : ['tu0', 'tu1', 'tu2']).map(h => i ? actor(g, h, tall(h), { y: tall(h) - tall(n) }) : actor(g, h, tall(h) * 1.08, { x: 0.5, y: tall(h) - tall(n) - 7 }));
+            return g;
+        });
+        const you = make('text', { x: 40, y: 20, 'text-anchor': 'middle' }, svg);
         you.textContent = 'tu';
         const say = bar.querySelector('span'), yes = bar.querySelector('#si'), no = bar.querySelector('#no'), again = bar.querySelector('#re');
         let hats, n;
         const total = () => hats.filter(Boolean).length;
-        const place = () => folk.forEach((g, i) => set(g, { transform: `translate(${40 + i * 80} ${g.on ? 104 : 82})` }));
-        const paint = open => folk.forEach((g, i) => set(g.hat, { fill: i || open ? (hats[i] ? '#E0412A' : '#2B8CBF') : '#A9ADB2' }));
+        const place = () => folk.forEach((g, i) => set(g, { transform: `translate(${40 + i * 80} ${g.on ? 138 : 118})` }));
+        // in the drawing the hats are red, blue, blue, red: the other colour goes over them
+        const paint = open => folk.forEach((g, i) => i ? set(g.hats[0], { opacity: hats[i] === [0, 1, 0, 0, 1][i] > 0 ? 0 : 1 }) : g.hats.forEach((h, k) => set(h, { opacity: k === (open ? +hats[0] : 2) ? 1 : 0 })));
         function start() {
             do hats = folk.map(() => Math.random() < 0.5); while (total() < 1 || total() > 4);
             n = 1;
@@ -202,16 +237,21 @@ const GIOCHI = (() => {
         const c = 45, x0 = 28, y0 = 8, boards = { cavallo: new Set(), regina: new Set() }, good = {};
         let piece = 'cavallo';
         const cells = [];
-        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) cells.push(make('rect', { x: x0 + x * c, y: y0 + (7 - y) * c, width: c, height: c }, svg));
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) cells.push(make('rect', { x: x0 + x * c, y: y0 + (7 - y) * c, width: c, height: c, class: 'casella' }, svg));
         for (let i = 0; i < 8; i++) {
             make('text', { x: x0 + (i + 0.5) * c, y: y0 + 8 * c + 17, 'text-anchor': 'middle' }, svg).textContent = 'ABCDEFGH'[i];
             make('text', { x: 12, y: y0 + (7.5 - i) * c + 4, 'text-anchor': 'middle' }, svg).textContent = i + 1;
         }
-        const figure = make('text', { x: x0 + 1.5 * c, y: y0 + 6.5 * c + 13, 'text-anchor': 'middle', style: 'font-size:38px;fill:#05080A;pointer-events:none' }, svg);
+        const figures = { cavallo: make('g', {}, svg), regina: make('g', {}, svg) }, foot = [x0 + 1.5 * c, y0 + 7 * c - 3];
+        actor(figures.cavallo, 'cavallo', 64);
+        actor(figures.regina, 'persona3', 56);
+        actor(figures.regina, 'capelli', 56 * CAST.capelli[3] / CAST.persona3[3], { y: 56 * CAST.capelli[3] / CAST.persona3[3] - 56 });
+        make('path', { d: 'M-7 -50L-10 -63L-4.5 -57.5L1 -66L6.5 -57.5L12 -63L9 -50z', fill: '#F6C233', stroke: '#C58A1C', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, figures.regina);
+        for (const f of Object.values(figures)) { stand(f, ...foot); f.style.pointerEvents = 'none'; }
         const say = bar.querySelector('span');
         const paint = () => {
-            cells.forEach((r, k) => set(r, { fill: boards[piece].has(k) ? ((k % 8 + (k >> 3)) % 2 ? '#F08A6E' : '#DB6246') : (k % 8 + (k >> 3)) % 2 ? '#F4EBD6' : '#CDB58A' }));
-            figure.textContent = piece === 'cavallo' ? '♞' : '♛';
+            cells.forEach((r, k) => set(r, { fill: boards[piece].has(k) ? ((k % 8 + (k >> 3)) % 2 ? '#F26B4C' : '#DB4A30') : (k % 8 + (k >> 3)) % 2 ? '#EFDCA4' : '#BF9560' }));
+            for (const n in figures) set(figures[n], { display: n === piece ? '' : 'none' });
             bar.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === piece));
         };
         let mode = null;
@@ -243,36 +283,28 @@ const GIOCHI = (() => {
     /* ---- Cows and light ---- */
 
     function mucche(box) {
-        const { svg, q } = frame(box, 'Segui la luce', 'Quando una mucca salta, la sua immagine parte in tutte le direzioni alla velocità della luce. Chi la riceve, e quando?', 400, 190,
+        const { svg, q } = frame(box, 'Segui la luce', 'Quando una mucca salta, la sua immagine parte in tutte le direzioni alla velocità della luce. Chi la riceve, e quando?', 400, 216,
             '<button type="button" class="btn">Via!</button><input type="range" min="0" max="7" step="0.01" value="0" aria-label="Tempo in secondi"><span><output>0,0</output> s</span>');
         const X = i => 40 + i * 80, y = 110, colors = ['#F2AE34', '#C8202A', '#1B6FA8'];
-        make('rect', { width: 400, height: y + 2, class: 'cielo', fill: '#CFE8EE' }, svg);
-        make('rect', { y: y + 2, width: 400, height: 30, fill: '#8DBB62' }, svg);
-        make('path', { d: `M${X(0)} ${y - 18}H${X(4)}`, stroke: '#C9A227', 'stroke-width': 3 }, svg);
+        make('path', { d: `M4 ${y + 1}Q100 ${y - 3} 200 ${y}T396 ${y - 1}L388 ${y + 20}Q290 ${y + 25} 200 ${y + 22}T16 ${y + 21}z`, fill: 'var(--prato)', filter: 'url(#mano)' }, svg);
+        make('path', { d: `M${X(0)} ${y - 18}H${X(4)}`, stroke: '#B47014', 'stroke-width': 3.4 }, svg);
         const waves = colors.map(c => make('circle', { fill: 'none', stroke: c, 'stroke-width': 2.5 }, svg));
-        const farmer = person(svg, '#B3392F', '#E2BE62'), albert = person(svg, '#27324F', '#A9ADB2');
-        set(farmer, { transform: `translate(${X(0)} ${y + 8})` });
-        set(albert, { transform: `translate(${X(4)} ${y + 8})` });
-        const cows = colors.map(c => {
-            const g = make('g', {}, svg);
-            make('path', { d: 'M-13 0V-12M-7 0V-12M9 0V-12M15 0V-12', stroke: '#EDEFF0', 'stroke-width': 4 }, g);
-            make('rect', { x: -17, y: -30, width: 35, height: 20, rx: 5, fill: '#fff' }, g);
-            make('path', { d: 'M14 -37h12v12h-10z', fill: c }, g);
-            for (const [a, b, r] of [[-9, -23, 5], [3, -18, 5.5], [8, -26, 3.5]]) make('circle', { cx: a, cy: b, r, fill: c }, g);
-            return g;
-        });
+        stand(actor(svg, 'cartello', 54), X(0) + 27, y + 9);
+        stand(actor(svg, 'contadino', 54), X(0) - 4, y + 10);
+        stand(actor(svg, 'albert', 50), X(4) + 6, y + 9);
+        const cows = colors.map((c, i) => actor(svg, 'mucca' + i, 44));
         const spark = make('circle', { r: 7, fill: '#FFE24A', stroke: '#C9A227', 'stroke-width': 2 }, svg);
         const seen = [0, 4].map(o => {
-            const t = make('text', { x: o ? 390 : 10, y: 156, 'text-anchor': o ? 'end' : 'start' }, svg);
+            const t = make('text', { x: o ? 390 : 10, y: 153, 'text-anchor': o ? 'end' : 'start' }, svg);
             t.textContent = o ? 'Albert ha visto' : 'il contadino ha visto';
-            return colors.map((c, i) => make('rect', { width: 14, height: 14, y: 164, fill: c }, svg));
+            return colors.map((c, i) => actor(svg, 'mucca' + i, 17));
         });
         const input = q('input'), out = q('output');
         const show = t => {
             set(spark, { cx: X(Math.min(4, t)), cy: y - 18, opacity: t < 4 ? 1 : 0 });
             colors.forEach((c, i) => {
                 const s = t - (i + 1);
-                set(cows[i], { transform: `translate(${X(i + 1)} ${y + 8 - (s > 0 && s < 0.6 ? Math.sin(s / 0.6 * Math.PI) * 24 : 0)})` });
+                stand(cows[i], X(i + 1), y + 12 - (s > 0 && s < 0.6 ? Math.sin(s / 0.6 * Math.PI) * 26 : 0), s > 0 && s < 0.6 ? ` rotate(${(Math.sin(s / 0.6 * 2 * Math.PI) * -7).toFixed(1)})` : '');
                 set(waves[i], { cx: X(i + 1), cy: y - 18, r: Math.max(0, s * 80), opacity: s > 0 ? clamp(1.1 - s / 4.5, 0, 1) : 0 });
             });
             [0, 4].forEach((o, k) => {
@@ -283,7 +315,7 @@ const GIOCHI = (() => {
                 for (const [i, when] of come) {
                     if (when !== was) { col++; row = 0; } else row++;
                     was = when;
-                    set(seen[k][i], { opacity: 1, x: o ? 376 - col * 18 : 10 + col * 18, y: 162 + row * 8, height: 7 + (come.filter(a => a[1] === when).length === 1 ? 7 : 0) });
+                    set(stand(seen[k][i], o ? 378 - col * 30 : 22 + col * 30, 178 + row * 17 - (come.filter(a => a[1] === when).length > 1 ? 0 : 0)), { opacity: 1 });
                 }
             });
             out.textContent = num(t);
@@ -300,18 +332,26 @@ const GIOCHI = (() => {
     function tempo(box) {
         const { svg, q } = frame(box, 'L’orologio del castello', 'Muovi l’orologio avanti e indietro, e guarda chi c’è nel corridoio.', 400, 118,
             '<input type="range" min="0" max="10" step="0.1" value="0" aria-label="Ora del castello, in secondi"><span><output></output> s</span>');
-        svg.classList.add('giorno');
-        const X = s => 20 + s * 18;
-        make('rect', { width: 400, height: 92, fill: '#5B4A48' }, svg);
-        for (let i = 0; i < 7; i++) make('path', { d: `M${22 + i * 56} 70V34a13 13 0 0 1 26 0v36z`, fill: '#8FA9B8' }, svg);
-        make('rect', { y: 82, width: 400, height: 36, fill: '#B99A73' }, svg);
-        for (let i = 0; i <= 20; i++) { make('path', { d: `M${X(i)} 82v${i % 5 ? 5 : 10}`, stroke: INK, 'stroke-width': 1.5 }, svg); if (i % 5 === 0) make('text', { x: X(i), y: 107, 'text-anchor': 'middle', style: 'fill:#05080A' }, svg).textContent = i; }
-        const a = person(svg, '#8C2F3C', '#6B3E20'), b = person(svg, '#C14F9A', '#6B3E20');
-        set(b, { opacity: 0.75 });
+        const X = s => 30 + s * 17, castle = make('g', { filter: 'url(#mano)' }, svg);
+        make('rect', { x: 3, y: 4, width: 394, height: 80, fill: 'var(--mura)' }, castle);
+        for (let i = 0; i < 7; i++) {
+            make('path', { d: `M${19 + i * 56} 72V32q16 -26 32 0v40z`, fill: '#B8845A', class: 'faccia' }, castle);
+            make('path', { d: `M${24 + i * 56} 70V35q11 -17 22 0v35z`, fill: 'var(--vetro)' }, castle);
+            make('path', { d: `M${35 + i * 56} 28V70M${24 + i * 56} 48h22`, stroke: '#3F3440', 'stroke-width': 2 }, castle);
+        }
+        make('rect', { x: 3, y: 82, width: 394, height: 34, fill: 'var(--sabbia)' }, castle);
+        for (let i = 0; i <= 20; i++) { make('path', { d: `M${X(i)} 84v${i % 5 ? 5 : 10}`, stroke: INK, 'stroke-width': 1.5 }, svg); if (i % 5 === 0) make('text', { x: X(i), y: 108, 'text-anchor': 'middle', class: 'scuro' }, svg).textContent = i; }
+        const a = make('g', {}, svg), b = make('g', {}, svg);
+        actor(a, 'strega', 46);
+        actor(b, 'strega', 46);
+        // the magic clock is around the neck of the one that goes back
+        make('path', { d: 'M4 -29l-1.500 5', stroke: '#F07CC4', 'stroke-width': 1.5 }, b);
+        make('circle', { cx: 2, cy: -20, r: 4.6, fill: '#3A1D36', stroke: '#F07CC4', 'stroke-width': 2.4 }, b);
+        make('circle', { cy: -24, r: 27, fill: 'none', stroke: '#F07CC4', 'stroke-width': 1.8, 'stroke-dasharray': '2 7', 'stroke-linecap': 'round' }, b);
         const go = () => {
             const t = +q('input').value;
-            set(a, { transform: `translate(${X(t)} 84)` });
-            set(b, { transform: `translate(${X(20 - t)} 84)` });
+            stand(a, X(t), 82 + Math.sin(t * 3) * 2);
+            stand(b, X(20 - t), 82 + Math.sin(t * 3) * 2);
             q('output').textContent = num(t);
         };
         q('input').addEventListener('input', go);
@@ -323,7 +363,14 @@ const GIOCHI = (() => {
     function fascia(box) {
         const { svg, q, bar } = frame(box, 'Allunga la fascia', 'Aggiungi un pezzo di fascia. Poi prova a cambiare la sfera.', 400, 170,
             '<label>pezzo in più</label><input type="range" min="0" max="6.3" step="0.1" value="0" aria-label="Lunghezza aggiunta, in metri"><span><output id="g1"></output> m</span><button type="button" class="btn" data-r="0.04">Arancia</button><button type="button" class="btn" data-r="0.11">Pallone</button><button type="button" class="btn" data-r="6371000">Terra</button><span>si alza di <output id="g2"></output> cm</span>');
-        const ground = make('path', { fill: '#7FB26A' }, svg), belt = make('path', { fill: 'none', stroke: '#F0C22E', 'stroke-width': 7 }, svg);
+        // each animal at its real size; the flea is there, but it is three millimetres tall
+        const zoo = make('g', {}, svg);
+        stand(actor(zoo, 'capra', 96), 333, 160);
+        stand(actor(zoo, 'gatto', 22), 166, 151);
+        stand(actor(zoo, 'topolino', 8), 118, 151);
+        make('circle', { cx: 84, cy: 149, r: 1, fill: INK }, zoo);
+        make('text', { x: 84, y: 143, 'text-anchor': 'middle' }, zoo).textContent = 'pulce';
+        const ground = make('path', { class: 'attore', filter: 'url(#mano)' }, svg), belt = make('path', { fill: 'none', stroke: '#F6DC3E', 'stroke-width': 7 }, svg);
         const gap = make('path', { stroke: RED, 'stroke-width': 2 }, svg);
         const k = 1.35;     // pixels for a centimetre
         for (let c = 0; c <= 100; c += 20) { make('path', { d: `M34 ${150 - c * k}h6`, stroke: GREY }, svg); make('text', { x: 30, y: 154 - c * k, 'text-anchor': 'end' }, svg).textContent = c; }
@@ -332,8 +379,9 @@ const GIOCHI = (() => {
         const go = () => {
             const L = +q('input').value, h = L / (2 * Math.PI) * 100, r = Math.min(R * 100 * k, 1e6), cx = 225, top = 150;
             const arc = d => `M${cx - Math.min(r + d, 170)} ${top + r - Math.sqrt(Math.max(0, (r + d) ** 2 - Math.min(r + d, 170) ** 2))}A${r + d} ${r + d} 0 0 1 ${cx + Math.min(r + d, 170)} ${top + r - Math.sqrt(Math.max(0, (r + d) ** 2 - Math.min(r + d, 170) ** 2))}`;
-            set(ground, { d: arc(0) + (r > 200 ? `V170H${cx - 170}z` : `A${r} ${r} 0 0 1 ${cx - r} ${top + r}`), fill: R > 1 ? '#7FB26A' : R > 0.1 ? '#E9E4DA' : '#EE9A34' });
+            set(ground, { d: arc(0) + (r > 200 ? `V170H${cx - 170}z` : `A${r} ${r} 0 0 1 ${cx - r} ${top + r}`), fill: R > 1 ? '#A9CC82' : R > 0.1 ? '#E9E4DA' : '#EE9A34' });
             set(belt, { d: arc(h * k + 3.5) });
+            set(zoo, { display: R > 1 ? '' : 'none' });
             set(gap, { d: `M${cx} ${top}V${top - h * k}` });
             q('#g1').textContent = num(L);
             q('#g2').textContent = num(h);
@@ -347,12 +395,26 @@ const GIOCHI = (() => {
     /* ---- The path in the forest ---- */
 
     function bosco(box) {
-        const { svg, q } = frame(box, 'Un giorno dopo l’altro', 'Cambia il giorno e guarda crescere il sentiero.', 400, 142,
-            '<span>giorno</span><input type="range" min="1" max="7" step="1" value="1" aria-label="Giorno"><output id="g1"></output><span>tratti uguali: <output id="g2"></output></span>');
-        const line = make('polyline', { fill: 'none', stroke: RED, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, svg);
+        const { svg, q } = frame(box, 'Un giorno dopo l’altro', 'Cambia il giorno e guarda crescere il sentiero. Il topolino cammina sempre alla stessa velocità.', 400, 152,
+            '<button type="button" class="btn">Cammina</button><span>giorno</span><input type="range" min="1" max="7" step="1" value="1" aria-label="Giorno"><output id="g1"></output><span>tratti uguali: <output id="g2"></output></span>');
+        const line = make('polyline', { class: 'incantato', fill: 'none', 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, svg);
+        stand(actor(svg, 'coniglio', 46), 19, 141);
+        stand(actor(svg, 'scuola', 62), 371, 143);
+        const mouse = actor(svg, 'topolino', 15, { flip: true });
+        let road = [], way = 0;
+        // along the road for `way` steps of the drawing
+        const walk = () => {
+            let left = way, i = 1, L = 0;
+            for (; i < road.length; i++) { L = Math.hypot(road[i][0] - road[i - 1][0], road[i][1] - road[i - 1][1]); if (left <= L) break; left -= L; }
+            if (i >= road.length) { stand(mouse, ...road[road.length - 1]); return false; }
+            const [x, y] = road[i - 1], [u, v] = road[i], f = left / L;
+            stand(mouse, x + (u - x) * f, y + (v - y) * f + 2 - (way ? Math.abs(Math.sin(way * 0.3)) * 1.6 : 0));
+        };
+        const c = clock(dt => { way += dt * 110; return walk(); });
+        q('.btn').addEventListener('click', () => { way = 0; c.play(); });
         const go = () => {
             const n = +q('input').value;
-            let p = [[15, 128], [385, 128]];
+            let p = [[46, 138], [342, 138]];
             for (let i = 1; i < n; i++) {
                 const o = [p[0]];
                 for (let j = 1; j < p.length; j++) {
@@ -361,12 +423,17 @@ const GIOCHI = (() => {
                 }
                 p = o;
             }
+            road = p;
+            way = 0;
+            c.stop();
+            walk();
             set(line, { points: p.map(a => a.map(v => v.toFixed(1)).join(',')).join(' '), 'stroke-width': n > 5 ? 1.2 : 2.4 });
             q('#g1').textContent = n;
             q('#g2').textContent = 4 ** (n - 1);
         };
         q('input').addEventListener('input', go);
         go();
+        return c.stop;
     }
 
     /* ---- The bear on a very small planet ---- */
@@ -375,12 +442,14 @@ const GIOCHI = (() => {
         const { svg, q, bar } = frame(box, 'Un pianeta piccolissimo', 'Qui un chilometro è tanto. Sposta la partenza e guarda dove arriva l’orso.', 400, 250,
             '<span>nord</span><input type="range" min="0" max="2.6" step="0.005" value="1" aria-label="Partenza, da nord a sud"><span>sud</span><span role="status"></span>');
         const d = 0.45, R = 105, cx = 200, cy = 125;
-        make('circle', { cx, cy, r: R, class: 'faccia', fill: '#CFE8EE' }, svg);
-        const net = make('path', { fill: 'none', stroke: '#9CC7D2', 'stroke-width': 1 }, svg);
+        make('circle', { cx, cy, r: R, class: 'faccia', fill: '#8FD0DA', filter: 'url(#mano)' }, svg);
+        const net = make('path', { fill: 'none', stroke: '#D5EEF2', 'stroke-width': 1, opacity: 0.7 }, svg);
+        stand(actor(svg, 'rosa', 78), 352, 88);
         const legs = [RED, BLUE, GREEN].map(c => make('path', { fill: 'none', stroke: c, 'stroke-width': 4, 'stroke-linejoin': 'round' }, svg));
         const from = make('circle', { r: 6, fill: INK }, svg), to = make('circle', { r: 6, fill: 'var(--bg)', stroke: INK, 'stroke-width': 2.5 }, svg);
         const label = make('text', { style: 'font-size:14px;font-weight:700;fill:var(--ink)' }, svg);
         label.textContent = 'P';
+        const bear = actor(svg, 'orso', 48);
         const say = bar.querySelector('[role=status]');
         const go = () => {
             const a = +q('input').value, b = a + d, turn = d / Math.sin(b);
@@ -400,7 +469,8 @@ const GIOCHI = (() => {
             const p = at(a, 0), e = at(a, turn);
             set(from, { cx: p[0], cy: p[1] });
             set(to, { cx: e[0], cy: e[1], opacity: e[2] < 0 ? 0.3 : 1 });
-            set(label, { x: p[0] - 18, y: p[1] - 8 });
+            set(stand(bear, e[0] + 1, e[1] + 2), { opacity: e[2] < 0 ? 0.35 : 1 });
+            set(label, { x: p[0] - 18, y: p[1] + 16 });
             const gap = Math.hypot(Math.sin(a) * (Math.cos(turn) - 1), Math.sin(a) * Math.sin(turn)) / d;
             say.className = gap < 0.05 ? 'bene' : '';
             say.textContent = gap < 0.05 ? 'È tornato in P!' : `Arriva a ${num(gap, 2)} km da P.`;
@@ -486,24 +556,21 @@ const GIOCHI = (() => {
     function strade(box) {
         const { svg, at, bar } = frame(box, 'Percorri la città', 'Parti dal primo semaforo e trascina lungo le strade.', 400, 400,
             '<span>strada percorsa: <output></output> m</span><button type="button" class="btn">Da capo</button>');
-        const X = x => 34 + x * 35, Y = y => 366 - y * 35, start = [2, 2];
-        make('path', { d: [...Array(11)].map((_, i) => `M${X(i)} ${Y(-0.35)}V${Y(10.35)}M${X(-0.35)} ${Y(i)}H${X(10.35)}`).join(''), stroke: 'var(--thumb)', 'stroke-width': 11, opacity: 0.65 }, svg);
-        for (let i = 0; i <= 10; i++) { make('text', { x: X(i), y: 395, 'text-anchor': 'middle' }, svg).textContent = i; if (i) make('text', { x: 10, y: Y(i) + 4, 'text-anchor': 'middle' }, svg).textContent = i; }
+        const X = x => 55.1 + x * 28.9, Y = y => 345 - y * 28.9, start = [2, 2];
+        stage(svg, 'strade', 400, 400);
         const line = make('polyline', { fill: 'none', stroke: RED, 'stroke-width': 5, 'stroke-linejoin': 'round' }, svg);
-        for (const [x, y] of [[2, 2], [8, 4]]) {
-            make('rect', { x: X(x) - 7, y: Y(y) - 17, width: 14, height: 34, fill: '#26282A' }, svg);
-            ['#FF3B24', '#FFD23C', '#7DEA3F'].forEach((c, i) => make('circle', { cx: X(x), cy: Y(y) - 10 + i * 10, r: 3.6, fill: c }, svg));
-        }
-        const car = make('rect', { x: -8, y: -8, width: 16, height: 16, fill: '#2FAFD0', stroke: '#fff', 'stroke-width': 2 }, svg);
+        const car = make('g', {}, svg), sides = [false, true].map(flip => actor(car, 'blu', 25, { flip, y: 9 }));
         let path = [start], on = false;
         const show = () => {
             const [x, y] = path[path.length - 1];
             set(line, { points: path.map(p => X(p[0]) + ',' + Y(p[1])).join(' ') });
-            set(car, { transform: `translate(${X(x)} ${Y(y)})` });
+            const before = path[path.length - 2], back = before && before[0] > x;
+            sides.forEach((g, i) => set(g, { display: i === +!!back ? '' : 'none' }));
+            stand(car, X(x), Y(y));
             bar.querySelector('output').textContent = (path.length - 1) * 100;
         };
         const go = e => {
-            const [px, py] = at(e), gx = clamp((px - 34) / 35, 0, 10), gy = clamp((366 - py) / 35, 0, 10);
+            const [px, py] = at(e), gx = clamp((px - 55.1) / 28.9, 0, 10), gy = clamp((345 - py) / 28.9, 0, 10);
             for (let i = 0; i < 24; i++) {
                 const [x, y] = path[path.length - 1], dx = gx - x, dy = gy - y;
                 if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.62) break;

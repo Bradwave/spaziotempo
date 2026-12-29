@@ -13,8 +13,8 @@
     <link rel="preload" as="image" href="imgs/disegno.webp">
     <link rel="stylesheet" href="css/style.css">
     <script>
-        // The choice is shared with the other pages of bradwave.github.io; without one, it is day
-        try { if (localStorage.getItem('bradwave-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) { }
+        // The first visit is always by day, whatever the other pages of the site use
+        try { if (localStorage.getItem('spaziotempo-luce') === 'notte') document.documentElement.dataset.theme = 'dark'; } catch (e) { }
     </script>
 </head>
 
@@ -35,6 +35,7 @@
                 <symbol id="i-luna" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
                 <symbol id="i-sole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></symbol>
             </g>
+            <filter id="mano" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="1" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
         </defs>
     </svg>
 

@@ -5,10 +5,10 @@ Una mappa illustrata da esplorare, con 14 problemi di matematica e fisica sullo 
 Online su [bradwave.github.io/spaziotempo](https://bradwave.github.io/spaziotempo/).
 
 - La mappa è viva: si trascina, si ingrandisce, si tocca. Il tempo si può rallentare, fermare e far scorrere all'indietro.
-- C'è anche la notte: finestre accese, stelle, fari e lucciole. La scelta tra giorno e notte è condivisa con le altre pagine del sito.
+- C'è anche la notte: finestre accese, stelle, fari e lucciole, e sei cose che escono solo con il buio. La prima visita è sempre di giorno.
 - Un pulsante mostra il disegno intero, senza niente sopra.
 - Quasi ogni problema ha qualcosa da provare: un cubo da aprire, un bagnino da far tuffare, una costruzione con riga e compasso.
-- Nel taccuino ci sono 16 cose nascoste da trovare nel disegno.
+- Nel taccuino ci sono 16 cose nascoste da trovare nel disegno, più le 6 della notte.
 
 ## File
 

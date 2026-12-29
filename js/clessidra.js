@@ -1,227 +1,253 @@
-/* The hourglass that drives time in the map.
-   Its angle is the speed: upright ×1, tilted slower, on its side still, upside down backwards (speed = cos of the angle).
-   Tap to turn it over, drag to tilt it, flick to spin it, keep it pressed to make time rush. */
+/* The hourglass that drives time in the map. Three ways of handling it, to compare:
+   gira    it turns: a tap stops it on its side, another sends time backwards, another forwards again
+   dondola it rocks like a roly-poly toy: push it right to hurry, left to go back, let go and it stands up again
+   logo    the first one, but it is the hourglass already in the logo */
 const Clessidra = (() => {
-    const box = document.getElementById('clessidra'), canvas = box.querySelector('canvas'), label = box.querySelector('output'), ctx = canvas.getContext('2d');
-    const calm = Scena.calm, TAU = Math.PI * 2, Q = Math.PI / 2, RUSH = 3;
-    const wrap = a => a - TAU * Math.round(a / TAU);
+    const $ = id => document.getElementById(id);
+    const glass = $('clessidra'), logo = $('logo-tempo'), tag = $('tempo-detto');
+    const calm = Scena.calm, PI = Math.PI, Q = PI / 2;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    let angle = calm ? Q : 0, spin = 0, target = angle;    // target: where it is settling, null while it is held, spinning or left tilted
-    let held = null, rush = 1, pressed = false, forced = false, awake = 0, speed = null, shown = null;
+    let mode = 'gira', on = !calm, held = null, forced = 0, speed = null, spoken = '', until = 0;
+    // angle of the glass, its speed and where it is going; the sand lags behind
+    let angle = calm ? Q : 0, spin = 0, target = angle, slosh = angle, wave = 0, run = 0;
 
-    /* ---- Sand: round grains in the frame of the glass, where only gravity turns ---- */
+    /* ---- The glass: outline in its own frame, caps apart ---- */
 
-    const HW = 35, HH = 40, NECK = 3, R = 1.9, N = 74, slope = (HW - NECK) / HH, lean = Math.hypot(1, slope);
-    const sand = Array.from({ length: N }, (_, i) => {
-        const y = (i % 2 ? 1 : -1) * (14 + Math.random() * 22);
-        return { x: (Math.random() * 2 - 1) * (Math.abs(y) * slope - 3), y, px: 0, py: 0, vx: 0, vy: 0, size: 1, touch: 0 };
-    });
-    let pass = 0;
-
-    function walls(g) {
-        const over = Math.abs(g.x) - (NECK + slope * Math.abs(g.y) - R * lean);
-        if (over > 0) {
-            const d = over / lean / lean;
-            g.x -= Math.sign(g.x) * d;
-            g.y += (g.y < 0 ? -1 : 1) * d * slope;
-            g.touch = 1;
-        }
-        if (Math.abs(g.y) > HH - R) { g.y = Math.sign(g.y) * (HH - R); g.touch = 1; }
+    const G = { h: 22, w: 15, neck: 2 };
+    function outline(c, g = G) {
+        c.beginPath();
+        c.moveTo(-g.w, -g.h);
+        c.bezierCurveTo(-g.w, -g.h * 0.36, -g.neck, -g.h * 0.3, -g.neck, 0);
+        c.bezierCurveTo(-g.neck, g.h * 0.3, -g.w, g.h * 0.36, -g.w, g.h);
+        c.lineTo(g.w, g.h);
+        c.bezierCurveTo(g.w, g.h * 0.36, g.neck, g.h * 0.3, g.neck, 0);
+        c.bezierCurveTo(g.neck, -g.h * 0.3, g.w, -g.h * 0.36, g.w, -g.h);
+        c.closePath();
+    }
+    // Points spread evenly in the lower bulb, to know how high its sand reaches at any angle
+    const inside = [];
+    {
+        const c = document.createElement('canvas').getContext('2d');
+        outline(c);
+        for (let x = -G.w; x <= G.w; x += 1) for (let y = 0.5; y < G.h; y += 1) if (c.isPointInPath(x, y)) inside.push([x, y]);
+    }
+    const FULL = 0.52;
+    function level(side, a) {
+        const s = Math.sin(a), k = Math.cos(a), d = inside.map(([x, y]) => x * side * s + y * side * k).sort((p, q) => q - p);
+        return d[Math.floor(d.length * FULL)];
     }
 
-    function pour(dt, flow) {
-        const gx = Math.sin(angle) * 620, gy = Math.cos(angle) * 620, whirl = Math.min(spin * spin, 60);
-        pass = Math.min(1, pass + Math.abs(flow) * 9 * dt);
-        for (const g of sand) {
-            g.vx += (gx + whirl * g.x) * dt;
-            g.vy += (gy + whirl * g.y) * dt;
-            const drag = g.touch ? 0.88 : 0.995;
-            g.vx *= drag; g.vy *= drag;
-            g.px = g.x; g.py = g.y; g.touch = 0;
-            g.x += g.vx * dt; g.y += g.vy * dt;
-            g.size = Math.min(1, g.size + dt * 6);
-        }
-        for (let k = 0; k < 5; k++) {
-            for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-                const a = sand[i], b = sand[j], dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
-                if (d2 >= 4 * R * R || a.py * b.py < 0) continue;
-                const d = Math.sqrt(d2) || 0.01, push = (2 * R - d) / d / 2;
-                a.x -= dx * push; a.y -= dy * push; b.x += dx * push; b.y += dy * push;
-                a.touch = b.touch = 1;
+    // The sand in both bulbs, with a flat, lazy surface: a dip above, a heap below; `rise` when it climbs back up
+    function sand(c, color, down, flow, rise) {
+        const s = Math.sin(slosh), k = Math.cos(slosh), upright = Math.abs(Math.cos(angle));
+        c.save();
+        outline(c);
+        c.clip();
+        c.fillStyle = color;
+        for (const side of [-1, 1]) {
+            const h = level(side, slosh), above = side * k < 0, bump = (above ? 3.2 : -3.4) * upright * upright;
+            c.save();
+            c.beginPath();
+            c.rect(-40, side < 0 ? -40 : 0, 80, 40);
+            c.clip();
+            c.beginPath();
+            for (let u = -40; u <= 40; u += 2) {
+                const m = h + bump * Math.exp(-u * u / 42);
+                c.lineTo(u * k + m * s, -u * s + m * k);
             }
-            sand.forEach(walls);
+            c.lineTo(40 * k + 60 * s, -40 * s + 60 * k);
+            c.lineTo(-40 * k + 60 * s, 40 * s + 60 * k);
+            c.fill();
+            c.restore();
         }
-        const down = Math.sign(gy);
-        for (const g of sand) {
-            if (g.py * g.y <= 0) {
-                // one grain at a time through the neck, at the pace of the map
-                if (pass >= 1 && g.y * down >= 0 && g.py * down < 0) { pass = 0; g.y = down * 0.6; refill(down); }
-                else g.y = (g.py < 0 ? -1 : 1) * 0.01;
-            }
-            g.vx = (g.x - g.px) / dt; g.vy = (g.y - g.py) / dt;
+        // the thread through the neck
+        if (flow > 0.03 && upright > 0.35) {
+            c.strokeStyle = color;
+            c.lineWidth = 1.7;
+            c.lineCap = 'round';
+            c.setLineDash([2.6, 2.6]);
+            c.lineDashOffset = -run * down * (rise ? -1 : 1);
+            c.globalAlpha = clamp(flow * 2, 0, 1);
+            c.beginPath();
+            c.moveTo(0, -5 * down);
+            c.lineTo(0, G.h * down);
+            c.stroke();
         }
-    }
-
-    // The sand never runs out: when little is left above, a grain comes back from the bottom of the heap
-    function refill(down) {
-        if (sand.filter(g => g.y * down < 0).length > N * 0.38) return;
-        const g = sand.reduce((a, b) => b.y * down > a.y * down ? b : a);
-        g.x = (Math.random() * 2 - 1) * HW * 0.5; g.y = -down * (HH - 4);
-        g.vx = g.vy = g.size = 0;
-    }
-
-    /* ---- Turning ---- */
-
-    // Turn to a given angle by the shortest way, or forwards when it is half a turn
-    function settle(a) {
-        let d = wrap(a - angle);
-        if (d < -Math.PI + 0.01) d += TAU;
-        target = angle + d;
-        if (calm) { angle = target; spin = 0; }
-    }
-    const nearest = a => Math.round(a / Q) * Q;
-    const flip = () => settle((target ?? angle) + Math.PI);
-    const lie = () => settle(Math.abs(Math.cos(target ?? angle)) < 0.05 ? 0 : Q);
-
-    function turn(dt) {
-        if (held?.turning) {
-            spin += ((angle - held.was) / dt - spin) * Math.min(1, dt * 18);
-            held.was = angle;
-        } else if (target !== null) {
-            spin += ((target - angle) * 130 - spin * 15) * dt;
-            angle += spin * dt;
-        } else {
-            spin *= Math.exp(-dt * 0.9);
-            angle += spin * dt;
-            // a spin ends standing up, upside down or on its side
-            if (Math.abs(spin) > 0.01 && Math.abs(spin) < 3.4) target = nearest(angle + spin * 0.28);
-        }
-    }
-
-    function gaze() {
-        const c = Math.cos(angle);
-        return Math.abs(c) < 0.05 ? 0 : Math.abs(c) > 0.985 ? Math.sign(c) : c;
-    }
-
-    let before = 0;
-    function frame() {
-        const now = performance.now(), dt = Math.min(0.05, (now - before) / 1000 || 0.016), steps = 3;
-        before = now;
-        turn(dt);
-        rush += ((pressed || forced ? RUSH : 1) - rush) * Math.min(1, dt * 9);
-        if ((pressed || forced) && rush > RUSH - 0.02) rush = RUSH;
-        if (!pressed && !forced && rush < 1.02) rush = 1;
-        const v = gaze() * rush;
-        const deg = Math.round(Math.abs(wrap(angle)) * 180 / Math.PI);
-        if (v !== speed || deg !== shown) { speed = v; shown = deg; tell(); }
-        for (let i = 0; i < steps; i++) pour(dt / steps, v);
-        if (awake && now > awake && !held && Math.abs(spin) < 0.05) { awake = 0; box.classList.remove('sveglia'); }
-        draw();
-    }
-
-    function tell() {
-        Scena.speed = Math.abs(speed) < 0.01 ? 0 : speed;
-        const n = x => (x < 0 ? '−' : '') + String(Math.abs(Math.round(x * 10) / 10)).replace('.', ',');
-        label.textContent = rush > 1.05 && speed ? (speed < 0 ? '−' : '') + '×' + n(Math.abs(speed)) : `cos ${shown}° = ${n(gaze())}`;
-        box.classList.toggle('indietro', speed < -0.01);
-        box.setAttribute('aria-valuenow', Math.round(speed * 10) / 10);
-        box.setAttribute('aria-valuetext', speed ? (speed < 0 ? 'indietro, ' : '') + 'velocità ' + n(Math.abs(speed)) : 'fermo');
+        c.restore();
     }
 
     /* ---- Drawing ---- */
 
-    function draw() {
-        const css = canvas.clientWidth, dpr = window.devicePixelRatio || 1, px = Math.round(css * dpr);
-        if (!px) return;
-        if (canvas.width !== px) canvas.width = canvas.height = px;
-        const s = css / 116, style = getComputedStyle(box);
-        ctx.setTransform(dpr * s, 0, 0, dpr * s, px / 2, px / 2);
-        ctx.clearRect(-60, -60, 120, 120);
-        ctx.rotate(angle);
-        ctx.fillStyle = style.getPropertyValue('--accent');
-        ctx.beginPath();
-        for (const g of sand) { ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, (R + 0.25) * g.size, 0, TAU); }
-        ctx.fill();
-        ctx.strokeStyle = style.color;
-        ctx.lineWidth = Math.max(2.4, 1.6 / s);
-        ctx.lineJoin = 'round';
-        const w = ctx.lineWidth / 2, a = HW + w, b = HH + w, c = NECK + w;
-        ctx.beginPath();
-        ctx.moveTo(-a, -b); ctx.lineTo(a, -b); ctx.lineTo(c, 0); ctx.lineTo(a, b); ctx.lineTo(-a, b); ctx.lineTo(-c, 0); ctx.closePath();
-        ctx.stroke();
+    function sheet(canvas, w, h) {
+        const dpr = window.devicePixelRatio || 1, c = canvas.getContext('2d');
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, w, h);
+        return c;
     }
+    const RED = '#C22A12', SAND = '#D9573F', LINE = '#4b3a33';
+
+    function drawGlass() {
+        const c = sheet(glass.firstElementChild, 150, 96), rock = mode === 'dondola';
+        c.lineJoin = 'round';
+        // it stands on the ground line and rolls on its round foot
+        if (rock) { c.translate(75 + angle * 17, 71); c.rotate(angle); c.translate(0, -26); }
+        else { c.translate(75, 48); c.rotate(angle); }
+        const caps = () => {
+            c.beginPath();
+            c.rect(-18, -G.h - 5, 36, 5);
+            if (rock) { c.moveTo(18, G.h); c.arc(0, G.h, 18, 0, PI); c.closePath(); }
+            else c.rect(-18, G.h, 36, 5);
+        };
+        // a white edge all around, like the signs
+        c.strokeStyle = c.fillStyle = '#fff';
+        c.lineWidth = 5;
+        outline(c); c.stroke(); c.fill();
+        caps(); c.lineWidth = 3; c.stroke();
+        sand(c, SAND, Math.cos(angle) < 0 ? -1 : 1, Math.abs(speed), rock && speed < 0);
+        outline(c);
+        c.lineWidth = 1.5;
+        c.strokeStyle = LINE;
+        c.stroke();
+        caps();
+        c.fillStyle = RED;
+        c.fill();
+    }
+    function drawLogo() {
+        const c = sheet(logo.firstElementChild, 24, 24);
+        c.fillStyle = getComputedStyle(logo).getPropertyValue('--accent');
+        c.fillRect(0, 0, 24, 24);
+        c.translate(12, 12);
+        c.rotate(angle);
+        c.scale(0.39, 0.39);
+        sand(c, '#fff', Math.cos(angle) < 0 ? -1 : 1, Math.abs(speed), false);
+        c.strokeStyle = '#fff';
+        c.lineWidth = 4.2;
+        c.lineJoin = 'round';
+        outline(c);
+        c.stroke();
+    }
+
+    /* ---- Moving ---- */
+
+    const LEAN = 0.95;
+    function step(dt) {
+        if (mode === 'dondola') {
+            const goal = held?.moving ? LEAN * Math.tanh((held.x - held.from) / 52) : forced ? -LEAN : 0;
+            spin += ((goal - angle) * (held?.moving || forced ? 260 : 120) - spin * (held?.moving || forced ? 26 : 7)) * dt;
+            angle += spin * dt;
+            if (calm && !held) angle = goal;
+        } else if (!held?.moving) {
+            const goal = forced ? forced : target;
+            spin += ((goal - angle) * 70 - spin * 12) * dt;
+            angle += spin * dt;
+            if (calm) { angle = goal; spin = 0; }
+        }
+        const pull = Math.sin(angle - slosh) * 90 - wave * 7;
+        wave += pull * dt;
+        slosh += wave * dt;
+        if (calm) slosh = angle;
+        run += Math.abs(speed || 0) * 24 * dt;
+    }
+    function reading() {
+        if (mode === 'dondola') {
+            if (!on && !held?.moving && !forced) return 0;
+            const k = clamp(angle / LEAN, -1, 1), v = k > 0 ? 1 + 2 * k : 1 + 4 * k;
+            // left alone it wobbles, but the map hardly notices
+            return Math.abs(k) < 0.07 ? 1 : held || forced ? v : clamp(v, 0.6, 1.4);
+        }
+        const k = Math.cos(angle);
+        return (Math.abs(k) < 0.06 ? 0 : Math.abs(k) > 0.97 ? Math.sign(k) : k) * (forced ? 3 : 1);
+    }
+    // In words, and only when time is not running as usual
+    const words = v => Math.abs(v) < 0.12 ? 'fermo' : v < 0 ? 'indietro' : v > 1.15 ? 'più veloce' : v < 0.85 ? 'più lento' : 'avanti';
+    function tell() {
+        const w = held?.moving || forced ? words(speed) : mode === 'dondola' ? (on ? 'avanti' : 'fermo') : words(Math.cos(target));
+        if (w !== spoken) {
+            until = spoken ? performance.now() + 1100 : 0;
+            spoken = w;
+            tag.textContent = w;
+            const el = mode === 'logo' ? logo : glass, next = mode === 'dondola' ? (w === 'fermo' ? 'Fai ripartire il tempo' : 'Ferma il tempo') : { avanti: 'Ferma il tempo', fermo: 'Manda indietro il tempo' }[w] || 'Rimanda avanti il tempo';
+            el.title = next;
+            el.setAttribute('aria-label', 'Il tempo nella mappa: ' + w + '. ' + next);
+        }
+        tag.hidden = w === 'avanti' && performance.now() > until;
+        tag.classList.toggle('indietro', w === 'indietro');
+    }
+
+    let before = 0;
+    Scena.eachFrame(() => {
+        const now = performance.now(), dt = Math.min(0.04, (now - before) / 1000 || 0.016);
+        before = now;
+        for (let i = 0; i < 4; i++) step(dt / 4);
+        speed = reading();
+        Scena.speed = speed;
+        tell();
+        mode === 'logo' ? drawLogo() : drawGlass();
+    });
 
     /* ---- Hands on it ---- */
 
-    function wake(ms = 1600) { box.classList.add('sveglia'); awake = performance.now() + ms; }
-    let used = () => { };
-
-    box.addEventListener('pointerdown', e => {
+    // Always the same way round: running, on its side, upside down, and up again
+    function next() {
+        if (mode === 'dondola') { on = !on; if (!calm) spin += on ? 2.6 : -1.6; return; }
+        const at = ((Math.round(target / Q) % 4) + 4) % 4;
+        target = Math.round(target / Q) * Q + (at === 2 ? PI : Q);
+    }
+    function lie() {
+        if (mode === 'dondola') return next();
+        target = Math.abs(Math.cos(target)) < 0.1 ? Math.round((target - Q) / PI) * PI : Math.round(target / Q) * Q + Q;
+        if (Math.cos(target) < -0.5) target += PI;
+    }
+    const aim = e => { const r = glass.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); };
+    glass.addEventListener('pointerdown', e => {
         if (e.button) return;
         e.stopPropagation();
-        box.setPointerCapture(e.pointerId);
-        wake();
-        const r = canvas.getBoundingClientRect(), c = [r.left + r.width / 2, r.top + r.height / 2];
-        // caught by the waist it would not turn: then it swings as if held by the top
-        if (Math.hypot(e.clientX - c[0], e.clientY - c[1]) < 16) c[1] = e.clientY + 34;
-        held = { id: e.pointerId, c, x: e.clientX, y: e.clientY, at: Math.atan2(e.clientY - c[1], e.clientX - c[0]), turning: false, was: angle, since: performance.now() };
-        held.timer = setTimeout(() => { if (held && !held.turning) { pressed = held.long = true; if (navigator.vibrate) navigator.vibrate(12); } }, 280);
+        glass.setPointerCapture(e.pointerId);
+        held = { id: e.pointerId, from: e.clientX, y: e.clientY, x: e.clientX, at: aim(e), moving: false };
     });
-    box.addEventListener('pointermove', e => {
-        if (!held || e.pointerId !== held.id || held.long) return;
-        if (!held.turning) {
-            if (Math.hypot(e.clientX - held.x, e.clientY - held.y) < 5) return;
-            clearTimeout(held.timer);
-            held.turning = true; held.was = angle; spin = 0; target = null;
-            used();
+    glass.addEventListener('pointermove', e => {
+        if (!held || e.pointerId !== held.id) return;
+        held.x = e.clientX;
+        if (!held.moving && Math.hypot(e.clientX - held.from, e.clientY - held.y) > 6) { held.moving = true; held.at = aim(e); spin = 0; }
+        if (held.moving && mode === 'gira') {
+            const at = aim(e), d = at - held.at;
+            angle += d - 2 * PI * Math.round(d / (2 * PI));
+            held.at = at;
         }
-        const at = Math.atan2(e.clientY - held.c[1], e.clientX - held.c[0]);
-        angle += wrap(at - held.at);
-        held.at = at;
     });
     function release(e) {
         if (!held || e.pointerId !== held.id) return;
         const h = held;
-        clearTimeout(h.timer);
-        held = null; pressed = false;
-        wake();
-        if (h.turning) {
-            spin = calm ? 0 : Math.max(-24, Math.min(24, spin));
-            if (Math.abs(spin) > 3.4) target = null;
-            else {
-                spin = 0;
-                // near enough to upright, side or upside down it settles there; otherwise it stays as it was left
-                const q = nearest(angle);
-                target = Math.abs(q - angle) < 0.26 ? q : angle;
-            }
-        } else if (!h.long && e.type === 'pointerup') flip();
-        used();
+        held = null;
+        if (h.moving) { if (mode === 'gira') target = Math.round(angle / Q) * Q; else on = true; }
+        else if (e.type === 'pointerup') { next(); h.tapped = true; }
     }
-    box.addEventListener('pointerup', release);
-    box.addEventListener('pointercancel', release);
-    box.addEventListener('keydown', e => {
-        const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-        if (step) { const a = (target ?? angle) + step * Math.PI / 12; spin = 0; target = a; if (calm) angle = a; }
-        else if (e.key === 'Enter' || e.key === ' ') { if (e.repeat) return; flip(); }
-        else return;
-        e.preventDefault(); e.stopPropagation();
-        wake(); used();
-    });
+    glass.addEventListener('pointerup', release);
+    glass.addEventListener('pointercancel', release);
+    // clicks come from the keyboard only: the pointer has already been heard
+    glass.addEventListener('click', e => { if (e.detail === 0) next(); });
+    logo.addEventListener('click', next);
 
-    for (let i = 0; i < 260; i++) pour(0.008, 0);
-    Scena.eachFrame(frame);
+    function choose(m) {
+        mode = m;
+        held = null; forced = 0; spin = wave = 0; on = !calm;
+        angle = target = slosh = m !== 'dondola' && calm ? Q : 0;
+        spoken = '';
+        document.body.dataset.clessidra = m;
+        (m === 'logo' ? document.querySelector('.topbar') : glass.parentElement).append(tag);
+    }
+    choose(mode);
 
     return {
-        lie: () => { wake(); lie(); },
-        // Backwards at full tilt for a while, then as it was
+        choose, lie, next,
+        // Backwards in a hurry for a while, then as it was
         rewind(ms) {
-            const was = target ?? angle;
-            wake(ms + 1500); forced = true; settle(Math.PI);
-            setTimeout(() => { forced = false; if (!held) settle(was); }, ms);
+            if (held) return;
+            forced = Math.round(target / (2 * PI)) * 2 * PI + PI;
+            setTimeout(() => { forced = 0; }, ms);
         },
-        // A small wobble, to say it can be moved
-        wobble() { if (!calm && !held && target !== null) { wake(1500); spin = 5; } },
-        onUse(f) { used = f; },
-        get angle() { return angle; }, get speed() { return speed; }, get sand() { return sand; }
+        get mode() { return mode; }, get angle() { return angle; }, get speed() { return speed; }
     };
 })();

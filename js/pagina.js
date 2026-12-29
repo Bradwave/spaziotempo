@@ -302,18 +302,7 @@
 
     /* ---- Time ---- */
 
-    // The hourglass moves it (clessidra.js). The first time, it wobbles, and then says what it does
-    let known = false;
-    try { known = !!localStorage.getItem('spaziotempo-clessidra'); } catch (e) { }
-    if (!known) {
-        setTimeout(() => { if (!known) Clessidra.wobble(); }, 3500);
-        Clessidra.onUse(() => {
-            if (known) return;
-            known = true;
-            try { localStorage.setItem('spaziotempo-clessidra', '1'); } catch (e) { }
-            say('Il tempo segue la clessidra: capovolgila, coricala, falla girare.', '', 5000);
-        });
-    }
+    // The hourglass moves it: see clessidra.js
 
     // Touching the magic clock in the castle turns the hourglass over for a while
     let back = false;

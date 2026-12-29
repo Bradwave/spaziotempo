@@ -284,7 +284,7 @@ a {
     background: #D9BF80 url("../imgs/mappa.jpg") no-repeat center / cover;
 }
 
-.senza-gl #tempo,
+.senza-gl #b-clessidra,
 body:has(.senza-gl) .notturni {
     display: none;
 }
@@ -393,21 +393,20 @@ body:has(.senza-gl) .notturni {
     cursor: default;
 }
 
-/* Time, in the other corner: slower, the hourglass, faster */
-#tempo {
-    left: 0.75rem;
-    bottom: 0.75rem;
-    display: flex;
-    align-items: center;
-}
-
-#tempo > * + * {
-    border-left-color: var(--border);
-}
-
+/* The hourglass, above the zoom: dragged up or down it changes the speed of time */
 #b-clessidra {
+    position: relative;
     touch-action: none;
+    cursor: ns-resize;
+    user-select: none;
+    -webkit-user-select: none;
     -webkit-touch-callout: none;
+}
+
+#zoom #b-clessidra.indietro {
+    outline: 1px solid var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent);
 }
 
 #b-clessidra canvas {
@@ -417,18 +416,54 @@ body:has(.senza-gl) .notturni {
     opacity: 1;
 }
 
-#tempo .icon-btn:disabled {
-    color: var(--thumb);
-    cursor: default;
+/* the ladder of the speeds, only while it is in use */
+#scala {
+    position: absolute;
+    right: calc(100% + 7px);
+    top: 50%;
+    width: 22px;
+    height: 84px;
+    visibility: hidden;
+    pointer-events: none;
 }
 
-/* what time is doing, only when it is not running as usual */
-#tempo-detto {
-    padding: 0 0.6rem;
-    border-left: 1px solid var(--border);
-    font: 400 0.76rem/2rem var(--mono);
-    color: var(--accent);
-    white-space: nowrap;
+#scala::before {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+    border: 1px solid var(--border);
+    background: var(--bg);
+}
+
+#scala i {
+    position: absolute;
+    right: 5px;
+    width: 5px;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--thumb);
+}
+
+#scala .solito {
+    width: 10px;
+    background: var(--muted);
+}
+
+#scala .ora {
+    width: 10px;
+    height: 4px;
+    margin-top: -2px;
+    background: var(--accent);
+}
+
+.in-uso #scala {
+    visibility: visible;
+}
+
+@media (hover: hover) {
+    #b-clessidra:hover #scala {
+        visibility: visible;
+    }
 }
 
 #zoom {

@@ -1,9 +1,9 @@
-/* Time in the map: slower, the hourglass, faster.
-   The hourglass shows what time is doing: upright it runs, on its side it is still, upside down it goes back.
-   A tap on it stops time or sets it going again; dragging it sideways changes speed too. */
+/* Time in the map is in the hourglass. Drag it up and time hurries; down, it slows, stops and then goes back.
+   A tap stops it or sets it going again. It shows what time is doing: upright it runs, on its side it is still,
+   upside down it goes back, and the sand falls at the speed of the map. */
 const Clessidra = (() => {
     const $ = id => document.getElementById(id);
-    const strip = $('tempo'), glass = $('b-clessidra'), canvas = glass.querySelector('canvas'), said = $('tempo-detto'), slower = $('b-piano'), faster = $('b-veloce');
+    const glass = $('b-clessidra'), canvas = glass.querySelector('canvas'), ladder = $('scala');
     const calm = Scena.calm, PI = Math.PI, Q = PI / 2;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -109,16 +109,21 @@ const Clessidra = (() => {
         draw();
     });
 
-    // What time is doing, only when it is not running as usual
-    const many = v => Math.abs(v) === 0.5 ? '½' : String(Math.abs(v));
+    // The ladder beside it, only while it is being used: a notch for each speed, the usual one longer
+    const NOTCH = 12, usual = STEPS.indexOf(1);
+    const notches = STEPS.map((v, i) => {
+        const n = document.createElement('i');
+        if (i === usual) n.className = 'solito';
+        ladder.append(n);
+        return n;
+    });
     function tell() {
-        const v = forced ? -3 : want, words = !v ? 'fermo' : v < 0 ? 'indietro' + (v < -1 ? ' ×' + many(v) : '') : '×' + many(v);
-        said.textContent = words;
-        said.hidden = v === 1;
-        slower.disabled = v === STEPS[0];
-        faster.disabled = v === STEPS[STEPS.length - 1];
-        glass.title = v ? 'Ferma il tempo' : 'Fai scorrere il tempo';
-        glass.setAttribute('aria-label', glass.title);
+        const v = forced ? -3 : want, at = STEPS.indexOf(v), base = held ? held.from : at;
+        ladder.style.transform = `translateY(${(base - (STEPS.length - 1)) * NOTCH}px)`;
+        notches.forEach((n, i) => { n.classList.toggle('ora', i === at); n.style.top = (STEPS.length - 1 - i) * NOTCH + 'px'; });
+        glass.classList.toggle('indietro', v < 0);
+        glass.setAttribute('aria-valuenow', v);
+        glass.setAttribute('aria-valuetext', !v ? 'fermo' : (v < 0 ? 'indietro, ' : '') + 'velocità ' + String(Math.abs(v)).replace('.', ','));
     }
     function set(v) { forced = false; want = v; tell(); }
     const step = d => set(STEPS[clamp(STEPS.indexOf(want) + d, 0, STEPS.length - 1)]);
@@ -127,31 +132,56 @@ const Clessidra = (() => {
 
     /* ---- Hands on it ---- */
 
-    slower.addEventListener('click', () => step(-1));
-    faster.addEventListener('click', () => step(1));
+    let rest = 0;
+    function show(ms) {
+        glass.classList.add('in-uso');
+        clearTimeout(rest);
+        if (ms) rest = setTimeout(() => glass.classList.remove('in-uso'), ms);
+    }
     glass.addEventListener('pointerdown', e => {
         if (e.button) return;
+        e.stopPropagation();
         glass.setPointerCapture(e.pointerId);
-        held = { id: e.pointerId, x: e.clientX, from: STEPS.indexOf(want), moved: false };
+        if (forced) set(want);
+        held = { id: e.pointerId, y: e.clientY, from: STEPS.indexOf(want), moved: false };
+        show();
     });
     glass.addEventListener('pointermove', e => {
         if (!held || e.pointerId !== held.id) return;
-        const d = e.clientX - held.x;
-        if (Math.abs(d) > 8) held.moved = true;
+        const d = held.y - e.clientY;
+        if (Math.abs(d) > 6) held.moved = true;
         if (!held.moved) return;
-        const v = STEPS[clamp(held.from + Math.round(d / 24), 0, STEPS.length - 1)];
+        const v = STEPS[clamp(held.from + Math.round(d / NOTCH), 0, STEPS.length - 1)];
         if (v !== want) set(v);
     });
-    let dragged = false;
-    const drop = e => { if (held && e.pointerId === held.id) { dragged = held.moved; held = null; } };
+    const drop = e => {
+        if (!held || e.pointerId !== held.id) return;
+        const tapped = !held.moved && e.type === 'pointerup';
+        held = null;
+        if (tapped) toggle(); else tell();
+        show(900);
+    };
     glass.addEventListener('pointerup', drop);
     glass.addEventListener('pointercancel', drop);
-    glass.addEventListener('click', e => {
-        if (dragged && e.detail) { dragged = false; return; }
-        dragged = false;
-        toggle();
+    // the wheel on it, without zooming the map
+    let turned = 0;
+    glass.addEventListener('wheel', e => {
+        e.preventDefault(); e.stopPropagation();
+        turned = Math.sign(turned) === -Math.sign(e.deltaY) ? 0 : turned;
+        turned += e.deltaY * (e.deltaMode ? 30 : 1);
+        if (Math.abs(turned) < 40) return;
+        step(turned < 0 ? 1 : -1);
+        turned = 0;
+        show(900);
+    }, { passive: false });
+    glass.addEventListener('keydown', e => {
+        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (d) step(d);
+        else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) toggle(); }
+        else return;
+        e.preventDefault(); e.stopPropagation();
+        show(900);
     });
-    strip.addEventListener('pointerdown', e => e.stopPropagation());
     tell();
 
     return {

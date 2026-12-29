@@ -30,8 +30,6 @@
                 <symbol id="i-dopo" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
                 <symbol id="i-piu" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
                 <symbol id="i-meno" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
-                <symbol id="i-piano" viewBox="0 0 24 24"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></symbol>
-                <symbol id="i-veloce" viewBox="0 0 24 24"><path d="M13 7l5 5-5 5M6 7l5 5-5 5"/></symbol>
                 <symbol id="i-luna" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
                 <symbol id="i-sole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></symbol>
             </g>
@@ -55,14 +53,9 @@
         <div id="segnavia"></div>
 
         <div id="zoom" class="hud">
+            <div class="icon-btn" id="b-clessidra" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="-3" aria-valuemax="3" aria-label="Il tempo nella mappa"><canvas></canvas><span id="scala"></span></div>
             <button type="button" class="icon-btn" id="b-piu" title="Ingrandisci" aria-label="Ingrandisci"><svg class="ic"><use href="#i-piu"/></svg></button>
             <button type="button" class="icon-btn" id="b-meno" title="Rimpicciolisci" aria-label="Rimpicciolisci"><svg class="ic"><use href="#i-meno"/></svg></button>
-        </div>
-        <div id="tempo" class="hud" role="group" aria-label="Il tempo nella mappa">
-            <button type="button" class="icon-btn" id="b-piano" title="Più lento, poi indietro" aria-label="Più lento, poi indietro"><svg class="ic"><use href="#i-piano"/></svg></button>
-            <button type="button" class="icon-btn" id="b-clessidra"><canvas></canvas></button>
-            <button type="button" class="icon-btn" id="b-veloce" title="Più veloce" aria-label="Più veloce"><svg class="ic"><use href="#i-veloce"/></svg></button>
-            <span id="tempo-detto" role="status" hidden></span>
         </div>
         <p id="avviso" class="hud" role="status" hidden></p>
     </main>

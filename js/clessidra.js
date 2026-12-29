@@ -1,5 +1,5 @@
 /* Time in the map works like the volume of a video: a click on the hourglass stops it or sets it going again,
-   and the slider that opens above it changes its speed: forwards in the upper half, backwards in the lower.
+   and the slider that opens beside it changes its speed: level with it time is still, above it runs, below it goes back.
    The hourglass shows what time is doing: upright it runs, on its side it is still, upside down it goes back. */
 const Clessidra = (() => {
     const $ = id => document.getElementById(id);
@@ -111,12 +111,21 @@ const Clessidra = (() => {
 
     const thumb = slider.querySelector('b'), fill = slider.querySelector('u'), LONG = 108;       // px from one end to the other
     const place = v => (MOST - v) / (2 * MOST) * LONG;
-    slider.querySelector('i').style.top = place(1) + 'px';
+    // a notch for each whole speed; longer at still, darker at the usual one
+    const notches = [3, 2, 1, 0, -1, -2, -3].map(v => {
+        const n = document.createElement('i');
+        n.style.top = place(v) + 'px';
+        if (v === 0) n.className = 'fermo';
+        if (v === 1) n.className = 'solito';
+        fill.before(n);
+        return [n, v];
+    });
     function tell() {
         const v = forced ? -MOST : want;
         thumb.style.top = place(v) + 'px';
         fill.style.top = place(Math.max(v, 0)) + 'px';
         fill.style.height = Math.abs(v) / (2 * MOST) * LONG + 'px';
+        for (const [n, at] of notches) n.classList.toggle('preso', v > 0 ? at >= 0 && at <= v : v < 0 && at <= 0 && at >= v);
         glass.classList.toggle('indietro', v < 0);
         glass.title = v ? 'Ferma il tempo' : 'Fai scorrere il tempo';
         glass.setAttribute('aria-label', glass.title);

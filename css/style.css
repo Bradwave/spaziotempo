@@ -393,7 +393,7 @@ body:has(.senza-gl) .notturni {
     cursor: default;
 }
 
-/* The hourglass, above the zoom. Its slider opens over it, like the volume of a video */
+/* The hourglass, above the zoom. Its slider opens beside it, like the volume of a video */
 #tempo {
     position: relative;
     touch-action: none;
@@ -403,6 +403,7 @@ body:has(.senza-gl) .notturni {
 }
 
 #b-clessidra {
+    position: relative;
     display: flex;
 }
 
@@ -414,6 +415,7 @@ body:has(.senza-gl) .notturni {
 }
 
 #b-clessidra.indietro {
+    z-index: 1;
     outline: 1px solid var(--accent);
     background: var(--accent-wash);
     color: var(--accent);
@@ -421,10 +423,11 @@ body:has(.senza-gl) .notturni {
 
 #scala {
     position: absolute;
-    left: -1px;
-    right: -1px;
-    bottom: 100%;
-    padding: 13px 0;
+    right: calc(100% + 7px);
+    top: 50%;
+    width: 30px;
+    margin-top: -65px;
+    padding: 10px 0;
     border: 1px solid var(--border);
     background: var(--bg);
     cursor: pointer;
@@ -446,38 +449,56 @@ body:has(.senza-gl) .notturni {
     }
 }
 
-/* the line, the mark of still in the middle, that of the usual speed, how far from still, the handle */
+/* no gap to fall into between the two */
+#scala::after {
+    content: "";
+    position: absolute;
+    inset: 0 -9px 0 100%;
+}
+
+/* the line and its notches, red from still to the speed there is now */
 #scala span {
     position: relative;
     display: block;
     height: 108px;
-    background:
-        linear-gradient(var(--thumb), var(--thumb)) center / 13px 1px no-repeat,
-        linear-gradient(var(--border), var(--border)) center / 2px 100% no-repeat;
+    background: linear-gradient(var(--border), var(--border)) center / 2px 100% no-repeat;
 }
 
 #scala span > * {
     position: absolute;
     left: 50%;
+    transform: translate(-50%, -50%);
 }
 
 #scala i {
-    width: 7px;
+    width: 8px;
     height: 1px;
-    margin-left: -3.5px;
     background: var(--thumb);
+}
+
+#scala .solito {
+    width: 12px;
+    background: var(--muted);
+}
+
+#scala .fermo {
+    width: 18px;
+    background: var(--muted);
+}
+
+#scala .preso {
+    background: var(--accent);
 }
 
 #scala u {
     width: 2px;
-    margin-left: -1px;
     background: var(--accent);
+    transform: translateX(-50%);
 }
 
 #scala b {
-    width: 13px;
-    height: 13px;
-    margin: -6.5px 0 0 -6.5px;
+    width: 18px;
+    height: 5px;
     background: var(--accent);
 }
 

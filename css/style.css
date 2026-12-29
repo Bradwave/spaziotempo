@@ -278,8 +278,7 @@ a {
     background: #D9BF80 url("../imgs/mappa.jpg") no-repeat center / cover;
 }
 
-.senza-gl #tempo-mappa,
-.senza-gl #b-tempo,
+.senza-gl #clessidra,
 body:has(.senza-gl) .notturni {
     display: none;
 }
@@ -381,42 +380,71 @@ body:has(.senza-gl) .notturni {
     cursor: default;
 }
 
-/* Folded in the clock button above the zoom; it opens beside it */
-#tempo-mappa {
-    right: calc(3.25rem + var(--coperto, 0px));
-    bottom: calc(4.75rem + 1px);
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.75rem 0 0.25rem;
-    font: 400 0.78rem var(--mono);
+/* The hourglass: small in its corner, larger while it is in someone's hands */
+#clessidra {
+    left: 0.75rem;
+    bottom: 0.75rem;
     color: var(--muted);
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
 }
 
-#tempo-mappa output {
-    width: 2.9em;
+#clessidra:active {
+    cursor: grabbing;
+}
+
+#clessidra canvas {
+    position: static;
+    display: block;
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+}
+
+#clessidra output {
+    display: none;
+    padding: 0.2rem 0 0.35rem;
+    border-top: 1px solid var(--border);
+    font: 400 0.72rem/1.2 var(--mono);
+    text-align: center;
     color: var(--ink);
-    text-align: right;
+    pointer-events: none;
 }
 
-#tempo-mappa.indietro output,
-#tempo-mappa.indietro .icon-btn {
+#clessidra.sveglia canvas,
+#clessidra:focus-visible canvas {
+    width: 116px;
+    height: 116px;
+}
+
+#clessidra.sveglia output,
+#clessidra:focus-visible output {
+    display: block;
+}
+
+#clessidra.indietro,
+#clessidra.indietro output {
     color: var(--accent);
+}
+
+@media (hover: hover) {
+    #clessidra:hover canvas {
+        width: 116px;
+        height: 116px;
+    }
+
+    #clessidra:hover output {
+        display: block;
+    }
 }
 
 #zoom {
     right: calc(0.75rem + var(--coperto, 0px));
     bottom: 0.75rem;
     display: grid;
-}
-
-#b-tempo span {
-    font: 400 0.7rem var(--mono);
-    letter-spacing: -0.04em;
-}
-
-#b-tempo.diverso {
-    color: var(--accent);
 }
 
 #zoom .icon-btn + .icon-btn {
@@ -451,14 +479,6 @@ input[type="range"] {
     margin: 0;
     background: linear-gradient(var(--border), var(--border)) center / 100% 2px no-repeat;
     cursor: pointer;
-}
-
-#tempo-mappa input {
-    width: 9.5rem;
-    /* marks at 0 and at 1 */
-    background:
-        linear-gradient(var(--thumb), var(--thumb)) 50% 50% / 1px 9px no-repeat,
-        linear-gradient(var(--border), var(--border)) center / 100% 2px no-repeat;
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -995,10 +1015,6 @@ input[type="range"]::-moz-range-thumb {
         right: 0.75rem;
     }
 
-    #tempo-mappa {
-        right: 3.25rem;
-    }
-
     .con-foglio .hud:not(#avviso) {
         display: none;
     }
@@ -1006,10 +1022,6 @@ input[type="range"]::-moz-range-thumb {
     #avviso {
         left: 50%;
         width: max-content;
-    }
-
-    #tempo-mappa input {
-        width: 7.5rem;
     }
 }
 

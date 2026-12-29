@@ -302,50 +302,27 @@
 
     /* ---- Time ---- */
 
-    const slider = $('velocita'), pause = $('b-pausa'), clock = $('b-tempo'), panel = $('tempo-mappa');
-    let kept = 1;
-    function setSpeed(v, hold) {
-        v = Math.round(v * 10) / 10;
-        if (Math.abs(v) < 0.25) v = 0;
-        if (Math.abs(v - 1) < 0.15) v = 1;
-        if (Math.abs(v + 1) < 0.15) v = -1;
-        Scena.speed = v;
-        if (!hold) slider.value = v;
-        if (v) kept = v;
-        const many = String(Math.abs(v)).replace('.', ',');
-        $('velocita-val').textContent = v ? (v < 0 ? '−' : '') + '×' + many : 'fermo';
-        panel.classList.toggle('indietro', v < 0);
-        // a clock while time runs as usual or the slider is open, otherwise what time is doing
-        clock.innerHTML = v === 1 || !panel.hidden ? icon('tempo') : v ? `<span>${v < 0 ? '−' : '×'}${many}</span>` : icon('pausa');
-        clock.classList.toggle('diverso', v !== 1);
-        clock.title = 'Il tempo nella mappa' + (v === 1 ? '' : ': ' + $('velocita-val').textContent);
-        clock.setAttribute('aria-label', clock.title);
-        pause.innerHTML = icon(v ? 'pausa' : 'via');
-        pause.setAttribute('aria-label', v ? 'Ferma il tempo' : 'Fai scorrere il tempo');
-        pause.title = pause.getAttribute('aria-label');
+    // The hourglass moves it (clessidra.js). The first time, it wobbles, and then says what it does
+    let known = false;
+    try { known = !!localStorage.getItem('spaziotempo-clessidra'); } catch (e) { }
+    if (!known) {
+        setTimeout(() => { if (!known) Clessidra.wobble(); }, 3500);
+        Clessidra.onUse(() => {
+            if (known) return;
+            known = true;
+            try { localStorage.setItem('spaziotempo-clessidra', '1'); } catch (e) { }
+            say('Il tempo segue la clessidra: capovolgila, coricala, falla girare.', '', 5000);
+        });
     }
-    slider.addEventListener('input', () => { back = null; setSpeed(+slider.value, true); });
-    slider.addEventListener('change', () => setSpeed(Scena.speed));
-    pause.addEventListener('click', () => { back = null; setSpeed(Scena.speed ? 0 : kept); });
 
-    // The slider stays folded in its button, out of the way of the drawing
-    function unfold(on) {
-        panel.hidden = !on;
-        clock.setAttribute('aria-expanded', on);
-        setSpeed(Scena.speed);
-    }
-    clock.addEventListener('click', () => { unfold(panel.hidden); if (!panel.hidden) slider.focus({ preventScroll: true }); });
-    stage.addEventListener('pointerdown', e => { if (!e.target.closest('.hud')) unfold(false); });
-
-    // Touching the magic clock in the castle turns time back for a while
-    let back = null;
+    // Touching the magic clock in the castle turns the hourglass over for a while
+    let back = false;
     Scena.onTouch(name => {
         if (name !== 'tempo' || back) return;
-        const was = Scena.speed;
-        const mine = back = {};
+        back = true;
         say('La GiraTempo: per un po’ il tempo torna indietro.');
-        setTimeout(() => back === mine && setSpeed(-3), 700);
-        setTimeout(() => { if (back === mine) { back = null; setSpeed(was); } }, 5200);
+        setTimeout(() => Clessidra.rewind(4500), 700);
+        setTimeout(() => { back = false; }, 5200);
     });
 
     /* ---- Buttons and keys ---- */
@@ -394,7 +371,6 @@
         Scena.flyTo(...places[i], 1.7);
     });
     addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !panel.hidden) { if (panel.contains(document.activeElement)) clock.focus(); return unfold(false); }
         if (e.key === 'Escape' && open) return close();
         if (e.key === 'Escape' && framed) return frame(false);
         if (e.target.closest('input') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -406,12 +382,11 @@
             Scena.flyTo(c.x - v.right / 2 / c.z + go[0], c.y - v.bottom / 2 / c.z + go[1], Math.min(v.w - v.right, v.h - v.bottom) / c.z, 0.3);
         } else if (e.key === '+' || e.key === '=') zoom(1.5);
         else if (e.key === '-') zoom(1 / 1.5);
-        else if (e.key === ' ' && (e.target === stage || e.target === document.body)) { e.preventDefault(); pause.click(); }
+        else if (e.key === ' ' && (e.target === stage || e.target === document.body)) { e.preventDefault(); Clessidra.lie(); }
     });
     addEventListener('resize', cover);
     addEventListener('hashchange', () => show(location.hash.slice(1)));
 
-    setSpeed(Scena.speed);
     refresh();
     Scena.run();
     Scena.ready.then(() => {

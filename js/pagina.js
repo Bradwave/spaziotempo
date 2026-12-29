@@ -302,7 +302,7 @@
 
     /* ---- Time ---- */
 
-    // The hourglass moves it: see clessidra.js
+    // The hourglass and its two buttons move it: see clessidra.js
 
     // Touching the magic clock in the castle turns the hourglass over for a while
     let back = false;
@@ -371,7 +371,7 @@
             Scena.flyTo(c.x - v.right / 2 / c.z + go[0], c.y - v.bottom / 2 / c.z + go[1], Math.min(v.w - v.right, v.h - v.bottom) / c.z, 0.3);
         } else if (e.key === '+' || e.key === '=') zoom(1.5);
         else if (e.key === '-') zoom(1 / 1.5);
-        else if (e.key === ' ' && (e.target === stage || e.target === document.body)) { e.preventDefault(); Clessidra.lie(); }
+        else if (e.key === ' ' && (e.target === stage || e.target === document.body)) { e.preventDefault(); Clessidra.toggle(); }
     });
     addEventListener('resize', cover);
     addEventListener('hashchange', () => show(location.hash.slice(1)));

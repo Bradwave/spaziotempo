@@ -30,6 +30,8 @@
                 <symbol id="i-dopo" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
                 <symbol id="i-piu" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
                 <symbol id="i-meno" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+                <symbol id="i-piano" viewBox="0 0 24 24"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></symbol>
+                <symbol id="i-veloce" viewBox="0 0 24 24"><path d="M13 7l5 5-5 5M6 7l5 5-5 5"/></symbol>
                 <symbol id="i-luna" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
                 <symbol id="i-sole" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M4.9 19.1l2.2-2.2M16.9 7.1l2.2-2.2"/></symbol>
             </g>
@@ -39,7 +41,6 @@
 
     <header class="topbar">
         <a href="https://bradwave.github.io/" title="bradwave.github.io" aria-label="Vai a bradwave.github.io"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path fill="var(--accent)" d="M0 0h64v64H0z"/><path fill="none" stroke="#fff" stroke-width="5" d="M12 10h40L12 54h40z" stroke-linejoin="round"/><circle cx="32" cy="32" r="6" fill="#fff"/></svg></a>
-        <button type="button" id="logo-tempo"><canvas></canvas></button>
         <h1>SpazioTempo</h1>
         <nav><a href="https://bradwave.github.io/">bradwave.github.io</a></nav>
         <button type="button" class="icon-btn" id="b-caso" title="Portami in un posto a caso" aria-label="Portami in un posto a caso"><svg class="ic"><use href="#i-caso"/></svg></button>
@@ -57,8 +58,12 @@
             <button type="button" class="icon-btn" id="b-piu" title="Ingrandisci" aria-label="Ingrandisci"><svg class="ic"><use href="#i-piu"/></svg></button>
             <button type="button" class="icon-btn" id="b-meno" title="Rimpicciolisci" aria-label="Rimpicciolisci"><svg class="ic"><use href="#i-meno"/></svg></button>
         </div>
-        <button type="button" id="clessidra" class="hud"><canvas></canvas></button>
-        <span id="tempo-detto" role="status" hidden></span>
+        <div id="tempo" class="hud" role="group" aria-label="Il tempo nella mappa">
+            <button type="button" class="icon-btn" id="b-piano" title="Più lento, poi indietro" aria-label="Più lento, poi indietro"><svg class="ic"><use href="#i-piano"/></svg></button>
+            <button type="button" class="icon-btn" id="b-clessidra"><canvas></canvas></button>
+            <button type="button" class="icon-btn" id="b-veloce" title="Più veloce" aria-label="Più veloce"><svg class="ic"><use href="#i-veloce"/></svg></button>
+            <span id="tempo-detto" role="status" hidden></span>
+        </div>
         <p id="avviso" class="hud" role="status" hidden></p>
     </main>
 
@@ -70,7 +75,6 @@
     <script src="js/giochi.js"></script>
     <script src="js/clessidra.js"></script>
     <script src="js/pagina.js"></script>
-    <script src="js/prova.js"></script>
 </body>
 
 </html>

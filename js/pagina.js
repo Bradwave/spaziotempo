@@ -302,7 +302,7 @@
 
     /* ---- Time ---- */
 
-    const slider = $('velocita'), pause = $('b-pausa');
+    const slider = $('velocita'), pause = $('b-pausa'), clock = $('b-tempo'), panel = $('tempo-mappa');
     let kept = 1;
     function setSpeed(v, hold) {
         v = Math.round(v * 10) / 10;
@@ -312,8 +312,14 @@
         Scena.speed = v;
         if (!hold) slider.value = v;
         if (v) kept = v;
-        $('velocita-val').textContent = v ? (v < 0 ? '−' : '') + '×' + String(Math.abs(v)).replace('.', ',') : 'fermo';
-        $('tempo-mappa').classList.toggle('indietro', v < 0);
+        const many = String(Math.abs(v)).replace('.', ',');
+        $('velocita-val').textContent = v ? (v < 0 ? '−' : '') + '×' + many : 'fermo';
+        panel.classList.toggle('indietro', v < 0);
+        // a clock while time runs as usual or the slider is open, otherwise what time is doing
+        clock.innerHTML = v === 1 || !panel.hidden ? icon('tempo') : v ? `<span>${v < 0 ? '−' : '×'}${many}</span>` : icon('pausa');
+        clock.classList.toggle('diverso', v !== 1);
+        clock.title = 'Il tempo nella mappa' + (v === 1 ? '' : ': ' + $('velocita-val').textContent);
+        clock.setAttribute('aria-label', clock.title);
         pause.innerHTML = icon(v ? 'pausa' : 'via');
         pause.setAttribute('aria-label', v ? 'Ferma il tempo' : 'Fai scorrere il tempo');
         pause.title = pause.getAttribute('aria-label');
@@ -321,6 +327,15 @@
     slider.addEventListener('input', () => { back = null; setSpeed(+slider.value, true); });
     slider.addEventListener('change', () => setSpeed(Scena.speed));
     pause.addEventListener('click', () => { back = null; setSpeed(Scena.speed ? 0 : kept); });
+
+    // The slider stays folded in its button, out of the way of the drawing
+    function unfold(on) {
+        panel.hidden = !on;
+        clock.setAttribute('aria-expanded', on);
+        setSpeed(Scena.speed);
+    }
+    clock.addEventListener('click', () => { unfold(panel.hidden); if (!panel.hidden) slider.focus({ preventScroll: true }); });
+    stage.addEventListener('pointerdown', e => { if (!e.target.closest('.hud')) unfold(false); });
 
     // Touching the magic clock in the castle turns time back for a while
     let back = null;
@@ -379,6 +394,7 @@
         Scena.flyTo(...places[i], 1.7);
     });
     addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !panel.hidden) { if (panel.contains(document.activeElement)) clock.focus(); return unfold(false); }
         if (e.key === 'Escape' && open) return close();
         if (e.key === 'Escape' && framed) return frame(false);
         if (e.target.closest('input') || e.metaKey || e.ctrlKey || e.altKey) return;

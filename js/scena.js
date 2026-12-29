@@ -79,8 +79,8 @@ const Scena = (() => {
     const lines = [[[3214, 197], [3152, 167]], [[3080, 184], [3056, 226], [3030, 266]], [[3050, 312], [3140, 342], [3226, 374]], [[3308, 364], [3360, 282], [3402, 206]]];
     const backwards = () => mod(Math.floor(T / TALK), 2) === 1;
     const talking = name => {       // seconds since it took the word, or -1
-        const own = since(name, 2.4), i = chat.indexOf(name), t = mod(T, TALK) - (backwards() ? 4 - i : i) * 3;
-        return own >= 0 ? own : t >= 0 && t < 2.4 ? t : -1;
+        const own = since(name, 4.2), i = chat.indexOf(name), t = mod(T, TALK) - (backwards() ? 4 - i : i) * 3;
+        return own >= 0 ? own : t >= 0 && t < 4.2 ? t : -1;
     };
     const bubble = (name, a, s, p) => () => {
         const t = talking(name);
@@ -295,6 +295,7 @@ const Scena = (() => {
         await Promise.all([sprites.decode(), letters.decode()]);
         darken(sprites, nightSprites);
         darken(letters, nightLetters);
+        light(letters, litLetters);
         gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false });
         if (!gl) throw new Error('WebGL 2 missing');
         prog = gl.createProgram();
@@ -402,7 +403,7 @@ const Scena = (() => {
         }
         return shades[key];
     }
-    const nightSprites = document.createElement('canvas'), nightLetters = document.createElement('canvas');
+    const nightSprites = document.createElement('canvas'), nightLetters = document.createElement('canvas'), litLetters = document.createElement('canvas');
     function darken(image, copy) {
         const c = copy.getContext('2d');
         copy.width = image.naturalWidth;
@@ -414,6 +415,18 @@ const Scena = (() => {
         c.globalCompositeOperation = 'destination-in';
         c.drawImage(image, 0, 0);
     }
+    // The writing of whoever is talking: the same ink, lit up
+    function light(image, copy) {
+        const c = copy.getContext('2d');
+        copy.width = image.naturalWidth;
+        copy.height = image.naturalHeight;
+        c.drawImage(image, 0, 0);
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = `rgba(255, 255, 255, ${LIT})`;
+        c.fillRect(0, 0, copy.width, copy.height);
+    }
+    const LIT = 0.58;
+    const lit = color => { const n = parseInt(color.slice(1), 16); return `rgb(${[n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(mix(v, 255, LIT * night))).join()})`; };
     function cut(u, v, w, h, x, y) {
         ctx.drawImage(sprites, u, v, w, h, x, y, w, h);
         if (!night) return;
@@ -601,11 +614,10 @@ const Scena = (() => {
         for (const name in ink) {
             const [color, ...list] = ink[name], t = talking(name), A = actors[name], [dx, dy, , g] = A[7]();
             const cx = list.reduce((s, l) => s + l[4], 0) / list.length, cy = list.reduce((s, l) => s + l[5], 0) / list.length;
-            if (t >= 0 && night) { glowing(cx + dx, cy + dy, 120, '#ffefb0', 0.4 * soft(t * 4) * soft((2.4 - t) * 3)); ctx.globalAlpha = 1; }
             // it thinks: three dots
             if (t > 0.15 && t < 1.3) for (let i = 0; i < 3; i++) {
                 const k = soft((t - 0.15 - i * 0.08) * 7) * soft((1.3 - t) * 7);
-                puff(cx + dx + (i - 1) * 21, cy + dy - Math.max(0, sin(t * 9 - i * 0.9)) * 9, 6.5 * k, color, 1);
+                puff(cx + dx + (i - 1) * 21, cy + dy - Math.max(0, sin(t * 9 - i * 0.9)) * 9, 6.5 * k, lit(color), 1, true);
             }
             // then it writes, one letter at a time
             list.forEach(([u, v, w, h, x, y], i) => {
@@ -616,7 +628,11 @@ const Scena = (() => {
                 ctx.rotate(sin(T * 1.3 + i * 1.9 + cx) * 0.06 + (1 - k) * 0.5);
                 ctx.scale(k, k);
                 ctx.drawImage(letters, u, v, w, h, -w / 2, -h / 2, w, h);
-                if (night) { ctx.globalAlpha = night * (t < 0 ? 1 : 0.35); ctx.drawImage(nightLetters, u, v, w, h, -w / 2, -h / 2, w, h); }
+                const shine = t < 1 ? 0 : soft((4.2 - t) * 1.4);      // at night the fresh writing stays lit for a while
+                for (const [sheet, much] of [[nightLetters, 1], [litLetters, shine]]) if (night * much) {
+                    ctx.globalAlpha = night * much;
+                    ctx.drawImage(sheet, u, v, w, h, -w / 2, -h / 2, w, h);
+                }
                 ctx.restore();
             });
         }
@@ -628,7 +644,7 @@ const Scena = (() => {
             const m = soft(k / 0.95) - j * 0.05;
             if (m < 0) continue;
             const [x, y] = along(path, back ? 1 - m : m);
-            if (!j) puff(x, y, 13, '#fffdf2', 1, true);
+            if (!j) puff(x, y, 13, '#fffdf2', 1);
             puff(x, y, j ? 7 - j : 8.5, j ? '#ffb52e' : '#e5341c', 1, true);
         }
     }

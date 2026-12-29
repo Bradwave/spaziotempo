@@ -47,10 +47,16 @@ const Scena = (() => {
     const wire = [[2515, 1294], [2630, 1294], [2796, 1287], [2952, 1277], [3078, 1256]];
     const pulse = () => mod(T, PULSE) / 3.2;    // 0–1 along the wire, then rest
     const cow = i => {
-        const at = (i + 1) / 4 * 3.2 + 0.1, t = mod(T, PULSE) - at;
+        const t = shock(i);
         const own = hop('mucca' + i, 26);
         return own || (t > 0 && t < 0.7 ? -sin(t / 0.7 * PI) * 26 : 0);
     };
+    // Seconds since cow i got the pulse, or was touched; -1 when it is long gone
+    const shock = i => {
+        const own = since('mucca' + i, 1.8), t = mod(T, PULSE) - (i + 1) / 4 * 3.2 - 0.1;
+        return own >= 0 ? own : t >= 0 && t < 1.8 ? t : -1;
+    };
+    const jolted = i => () => { const t = shock(i), k = t < 0 ? 0 : Math.max(0, 1 - t / 0.55); return [sin(T * 61) * 3 * k, cow(i), sin(T * 53) * 0.05 * k, 0]; };
     // The UFO and its beam: x, y, tilt, length of the beam, strength. When it leaves, the beam goes with it, shorter
     const soft = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
     function ship() {
@@ -68,7 +74,18 @@ const Scena = (() => {
     }
     // Without the beam the abducted one drops on the pipe, and waits
     const dropped = () => { const t = since('ufo', 6); return t < 0 ? 0 : t < 5 ? soft((t - 0.2) * 2.5) : 1 - soft(t - 5); };
-    const float = (a, s, p) => () => [cos(T * s * 0.7 + p) * a * 0.5, sin(T * s + p) * a, 0, 0];
+    // The bubbles over the city talk: a message runs along the dashed line, from one end to the other and back
+    const TALK = 17, chat = ['bolla3', 'bolla2', 'bolla1', 'bolla5', 'bolla4'];
+    const lines = [[[3214, 197], [3152, 167]], [[3080, 184], [3056, 226], [3030, 266]], [[3050, 312], [3140, 342], [3226, 374]], [[3308, 364], [3360, 282], [3402, 206]]];
+    const backwards = () => mod(Math.floor(T / TALK), 2) === 1;
+    const talking = name => {       // seconds since it took the word, or -1
+        const own = since(name, 2.4), i = chat.indexOf(name), t = mod(T, TALK) - (backwards() ? 4 - i : i) * 3;
+        return own >= 0 ? own : t >= 0 && t < 2.4 ? t : -1;
+    };
+    const bubble = (name, a, s, p) => () => {
+        const t = talking(name);
+        return [cos(T * s * 0.7 + p) * a * 0.5, sin(T * s + p) * a, 0, t >= 0 && t < 0.45 ? sin(t / 0.45 * PI) * 0.09 : 0];
+    };
 
     const actors = {
         cubo: [445, 1475, 245, 225, 1.5, 0, 0, () => [0, sin(T * 0.8) * 6 + hop('cubo', 30), sin(T * 0.55) * 0.014, 0]],
@@ -94,14 +111,14 @@ const Scena = (() => {
         trex: [1779, 287, 26, 25, 1.6, 20, 20, () => [Math.max(0, sin(T * 0.45)) * -10, hop('trex', 14), sin(T * 0.9) * 0.09, 0]],
         gatto: [2728, 140, 40, 36, 1.5, 0, 0, () => [sin(T * 0.4) * 8, sin(T * 0.55) * 7, sin(T * 0.3) * 0.16 + (since('gatto', 2) < 0 ? 0 : sin(since('gatto', 2) * PI) * 0.7), 0]],
         saturno: [3535, 38, 88, 52, 1.35, 0, 0, () => [0, sin(T * 0.3) * 4, sin(T * 0.22) * 0.09, 0]],
-        bolla1: [2983, 315, 76, 66, 1.22, 0, 0, float(5, 0.9, 0)],
-        bolla2: [3090, 145, 84, 62, 1.22, 0, 0, float(5, 0.8, 1.7)],
-        bolla3: [3257, 222, 64, 58, 1.22, 0, 0, float(5, 1, 3.1)],
-        bolla4: [3431, 172, 64, 56, 1.22, 0, 0, float(5, 0.85, 4.4)],
-        bolla5: [3272, 396, 56, 52, 1.22, 0, 0, float(4, 0.95, 5.6)],
-        mucca0: [2640, 1277, 64, 48, 1.6, 0, 0, () => [0, cow(0), 0, 0]],
-        mucca1: [2796, 1310, 62, 46, 1.6, 0, 0, () => [0, cow(1), 0, 0]],
-        mucca2: [2952, 1262, 62, 48, 1.6, 0, 0, () => [0, cow(2), 0, 0]],
+        bolla1: [2983, 315, 76, 66, 1.22, 0, 0, bubble('bolla1', 5, 0.9, 0)],
+        bolla2: [3090, 145, 84, 62, 1.22, 0, 0, bubble('bolla2', 5, 0.8, 1.7)],
+        bolla3: [3257, 222, 64, 58, 1.22, 0, 0, bubble('bolla3', 5, 1, 3.1)],
+        bolla4: [3431, 172, 64, 56, 1.22, 0, 0, bubble('bolla4', 5, 0.85, 4.4)],
+        bolla5: [3272, 396, 56, 52, 1.22, 0, 0, bubble('bolla5', 4, 0.95, 5.6)],
+        mucca0: [2640, 1277, 64, 48, 1.6, 0, 0, jolted(0)],
+        mucca1: [2796, 1310, 62, 46, 1.6, 0, 0, jolted(1)],
+        mucca2: [2952, 1262, 62, 48, 1.6, 0, 0, jolted(2)],
         contadino: [2505, 1290, 30, 56, 1.4, 0, 52, () => [0, hop('contadino', 18), sin(T * 1.3) * 0.04, 0]],
         albert: [3096, 1250, 28, 52, 1.5, 0, 50, () => [0, hop('albert', 20), sin(T * 1.6) * 0.06, 0]],
         bagnino: [1938, 1590, 30, 46, 1.5, 0, 60, () => [0, hop('bagnino', 14), sin(T * 0.6) * 0.09, 0]],
@@ -250,7 +267,7 @@ const Scena = (() => {
     }`;
 
     let gl, prog, U = {}, count = 0, ready = false;
-    const sprites = new Image();
+    const sprites = new Image(), letters = new Image();
     const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
     function shader(type, code) {
@@ -274,8 +291,10 @@ const Scena = (() => {
     async function init() {
         const [img, zone, flow, luci] = await Promise.all(['disegno', 'zone', 'correnti', 'luci'].map(n => load(`imgs/${n}.webp`)));
         sprites.src = 'imgs/figure.webp';
-        await sprites.decode();
-        darken();
+        letters.src = 'imgs/lettere.webp';
+        await Promise.all([sprites.decode(), letters.decode()]);
+        darken(sprites, nightSprites);
+        darken(letters, nightLetters);
         gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false });
         if (!gl) throw new Error('WebGL 2 missing');
         prog = gl.createProgram();
@@ -383,17 +402,17 @@ const Scena = (() => {
         }
         return shades[key];
     }
-    const nightSprites = document.createElement('canvas');
-    function darken() {
-        const c = nightSprites.getContext('2d');
-        nightSprites.width = sprites.naturalWidth;
-        nightSprites.height = sprites.naturalHeight;
-        c.drawImage(sprites, 0, 0);
+    const nightSprites = document.createElement('canvas'), nightLetters = document.createElement('canvas');
+    function darken(image, copy) {
+        const c = copy.getContext('2d');
+        copy.width = image.naturalWidth;
+        copy.height = image.naturalHeight;
+        c.drawImage(image, 0, 0);
         c.globalCompositeOperation = 'multiply';
         c.fillStyle = `rgb(${DIM.map(v => Math.round(v * 280)).join()})`;
-        c.fillRect(0, 0, nightSprites.width, nightSprites.height);
+        c.fillRect(0, 0, copy.width, copy.height);
         c.globalCompositeOperation = 'destination-in';
-        c.drawImage(sprites, 0, 0);
+        c.drawImage(image, 0, 0);
     }
     function cut(u, v, w, h, x, y) {
         ctx.drawImage(sprites, u, v, w, h, x, y, w, h);
@@ -527,21 +546,146 @@ const Scena = (() => {
         });
     }
 
+    // Where the plane is at any moment: x, y, or nothing when it is away. Touched, it dives and loops
+    const FLIGHT = 42;
+    function route(t) {
+        const f = mod(t + 14, 48);
+        if (f > FLIGHT) return null;
+        const e = events.aereo === undefined ? -1 : t - events.aereo, s = e < 0 || e > LOOP ? 0 : e;
+        const a = 2 * PI * soft((s - 0.7) / (LOOP - 1.4)), low = soft(s / 1.3) * soft((LOOP - s) / 1.3);
+        return [800 + f * 85 + sin(a) * 78, 62 + sin(f * 0.52) * 16 + low * 105 - (1 - cos(a)) * 62];
+    }
+    const LOOP = 4.6;
+    const ridge = [-100, -100, 890, -100, 915, 0, 943, 20, 985, 50, 1010, 82, 1040, 55, 1065, 38, 1085, 25, 1110, 30, 1135, 48, 1165, 64, 1205, 105, 1240, 122, 1240, 500, -100, 500];
     function plane() {
-        const t = mod(T + 14, 46) / 40;
-        if (t > 1) { where.aereo = null; return; }
-        const at = k => {
-            const e = since('aereo', 3), s = e < 0 || k !== 0 ? 0 : e / 3;
-            const a = s * 2 * PI;
-            return [980 + (t - k) * 3400 + sin(a) * 90, 62 + sin((t - k) * 21) * 16 + (1 - cos(a)) * 60, -a];
-        };
-        for (let i = 1; i < 16; i++) {
-            const [x, y] = at(i * 0.006);
-            puff(x - 38, y + 5 + sin(i * 2.1) * 2, 4.5 + i * 0.35, '#eaf3ee', 0.85 - i * 0.055);
+        const turn = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+        behind([ridge], () => {
+            // the smoke stays where the plane left it, and thins out
+            const LIFE = 5.5, STEP = 0.04, first = Math.floor(T / STEP), color = shade('#f3f7ee');
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            for (let i = 0; i < LIFE / STEP; i++) {
+                const n = first - i, t = n * STEP, age = (T - t) / LIFE, p = route(t), q = route(t + 0.02);
+                if (!p || !q || age > 1) continue;
+                const a = turn(p, q), r = (2 + 5 * soft(age * 6)) * Math.pow(1 - age, 0.7) * (0.6 + rnd(n) * 0.7);
+                const x = p[0] - cos(a) * 41 + (rnd(n + 9) - 0.5) * 20 * age, y = p[1] - sin(a) * 41 + 2 + (rnd(n + 4) - 0.5) * 16 * age - age * 7;
+                ctx.moveTo(x + r, y);
+                ctx.arc(x, y, r, 0, 2 * PI);
+            }
+            ctx.fill();
+            const p = route(T), q = route(T + 0.02);
+            if (!p || !q) { where.aereo = null; return; }
+            const a = turn(p, q);
+            sprite('aereo', p[0], p[1], a);
+            // the propeller
+            ctx.globalAlpha = 0.5;
+            ctx.beginPath();
+            ctx.ellipse(p[0] + cos(a) * 40, p[1] + sin(a) * 40, 3.2, 13 + sin(T * 40) * 4, a, 0, 7);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        });
+    }
+
+    /* ---- The bubbles over the city ---- */
+
+    // where each letter is on its sheet, its centre in the drawing, its ink
+    const ink = {
+        bolla1: ['#c84835', [0, 0, 35, 58, 2953.5, 328], [37, 0, 38, 51, 2983, 309.5], [77, 0, 42, 44, 3018, 291]],
+        bolla2: ['#d09f3b', [121, 0, 43, 45, 3087.5, 158.5], [166, 0, 31, 49, 3116.5, 136.5], [199, 0, 30, 51, 3146, 129.5]],
+        bolla3: ['#1a7e9e', [231, 0, 40, 70, 3258, 225]],
+        bolla4: ['#b95493', [273, 0, 42, 44, 3409, 170], [317, 0, 46, 62, 3445, 181]],
+        bolla5: ['#477b31', [365, 0, 29, 42, 3248.5, 400], [396, 0, 32, 63, 3282, 393.5]]
+    };
+    const spring = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3) * cos(t * 5.5);
+    function bubbles() {
+        for (const name in ink) {
+            const [color, ...list] = ink[name], t = talking(name), A = actors[name], [dx, dy, , g] = A[7]();
+            const cx = list.reduce((s, l) => s + l[4], 0) / list.length, cy = list.reduce((s, l) => s + l[5], 0) / list.length;
+            if (t >= 0 && night) { glowing(cx + dx, cy + dy, 120, '#ffefb0', 0.4 * soft(t * 4) * soft((2.4 - t) * 3)); ctx.globalAlpha = 1; }
+            // it thinks: three dots
+            if (t > 0.15 && t < 1.3) for (let i = 0; i < 3; i++) {
+                const k = soft((t - 0.15 - i * 0.08) * 7) * soft((1.3 - t) * 7);
+                puff(cx + dx + (i - 1) * 21, cy + dy - Math.max(0, sin(t * 9 - i * 0.9)) * 9, 6.5 * k, color, 1);
+            }
+            // then it writes, one letter at a time
+            list.forEach(([u, v, w, h, x, y], i) => {
+                const k = t < 0 ? 1 : t < 0.2 ? 1 - soft(t * 5) : spring((t - 1.2 - i * 0.2) / 0.55);
+                if (k <= 0.01) return;
+                ctx.save();
+                ctx.translate(A[0] + (x - A[0]) * (1 + g) + dx, A[1] + (y - A[1]) * (1 + g) + dy + sin(T * 1.9 + i * 1.1) * 1.6);
+                ctx.rotate(sin(T * 1.3 + i * 1.9 + cx) * 0.06 + (1 - k) * 0.5);
+                ctx.scale(k, k);
+                ctx.drawImage(letters, u, v, w, h, -w / 2, -h / 2, w, h);
+                if (night) { ctx.globalAlpha = night * (t < 0 ? 1 : 0.35); ctx.drawImage(nightLetters, u, v, w, h, -w / 2, -h / 2, w, h); }
+                ctx.restore();
+            });
         }
-        const [x, y, a] = at(0);
-        sprite('aereo', x, y, a + cos((T + 14) * 21 / 40) * 0.07);
-        puff(x + 37 * cos(a), y + 37 * sin(a), 7 + sin(T * 40) * 2, '#ffffff', 0.4);
+        // the message on its way
+        const t = mod(T, TALK), i = Math.floor(t / 3), k = t - i * 3 - 2.05;
+        if (i > 3 || k < 0 || k > 0.95) return;
+        const back = backwards(), path = lines[back ? 3 - i : i];
+        for (let j = 5; j >= 0; j--) {
+            const m = soft(k / 0.95) - j * 0.05;
+            if (m < 0) continue;
+            const [x, y] = along(path, back ? 1 - m : m);
+            if (!j) puff(x, y, 13, '#fffdf2', 1, true);
+            puff(x, y, j ? 7 - j : 8.5, j ? '#ffb52e' : '#e5341c', 1, true);
+        }
+    }
+
+    /* ---- The electric fence ---- */
+
+    // A broken line that changes shape many times a second
+    function bolt(points, width) {
+        ctx.lineJoin = ctx.lineCap = 'round';
+        for (const [color, w] of [['#ffb800', width * 2.3], ['#fffce0', width]]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = w;
+            ctx.beginPath();
+            for (const line of points) line.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+            ctx.stroke();
+        }
+    }
+    function halo(x, y, r, k) {
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, '#fff3a0');
+        g.addColorStop(1, '#ffe24a00');
+        ctx.globalAlpha = k;
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+        ctx.globalAlpha = 1;
+    }
+    function fence() {
+        const p = pulse(), beat = Math.floor(T * 15);
+        if (p > 0 && p < 1) {
+            const line = [], long = Math.min(p, 0.13);
+            for (let i = 0; i <= 7; i++) {
+                const [x, y] = along(wire, p - long + i * long / 7), k = i && i < 7 ? long / 0.13 : 0;
+                line.push([x, y + (rnd(beat + i * 3.3) - 0.5) * 34 * k]);
+            }
+            const [x, y] = line[7];
+            halo(x, y, 60, 0.75);
+            bolt([line, ...[0, 1, 2].map(i => { const a = rnd(beat + i * 5.1) * 7, l = 16 + rnd(beat + i) * 14; return [[x, y], [x + cos(a + 0.4) * l * 0.5, y + sin(a + 0.4) * l * 0.5], [x + cos(a) * l, y + sin(a) * l]]; })], 3);
+            puff(x, y, 7, '#fffce0', 1, true);
+        }
+        for (let i = 0; i < 3; i++) {
+            const t = shock(i);
+            if (t < 0) continue;
+            const [X, Y] = actors['mucca' + i], y = Y + cow(i);
+            if (t < 0.6) {
+                const k = 1 - t / 0.6, rays = [];
+                halo(X, y, 150, 0.45 * k);
+                for (let j = 0; j < 9; j++) {
+                    const a = j / 9 * 2 * PI + (rnd(beat + j * 2.7) - 0.5) * 0.5, l = (0.45 + rnd(beat + j * 1.9) * 0.55) * (0.4 + 0.6 * k), n = 0.1 * (j % 2 ? 1 : -1);
+                    const at = (b, d) => [X + cos(b) * 66 * d, y + sin(b) * 52 * d];
+                    rays.push([at(a, 1), at(a + n, 1 + l * 0.42), at(a - n * 0.7, 1 + l * 0.5), at(a, 1 + l)]);
+                }
+                bolt(rays, 3.2 * (0.5 + k * 0.5));
+            } else for (let j = 0; j < 4; j++) {     // a little smoke from its back
+                const k = (t - 0.6 - j * 0.12) / 0.8;
+                if (k > 0 && k < 1) puff(X - 24 + j * 16 + sin(k * 5 + j) * 5, y - 36 - k * 46, 4 + k * 8, '#8d918c', 0.55 * (1 - k));
+            }
+        }
     }
 
     function witch() {
@@ -671,14 +815,6 @@ const Scena = (() => {
             ctx.stroke();
             ctx.globalAlpha = 1;
         });
-        // the pulse along the electric fence
-        const p = pulse();
-        if (p > 0 && p < 1) {
-            const [x, y] = along(wire, p);
-            for (let i = 0; i < 6; i++) puff(x + sin(T * 40 + i * 2) * 13, y + cos(T * 33 + i * 3) * 13, 3, '#fff3a0', 1, true);
-            puff(x, y, 18, '#ffe24a', 0.45, true);
-            puff(x, y, 7, '#fffbe0', 1, true);
-        }
         // a fish where the sea is touched
         for (const n of ['pesce']) {
             const t = since(n, 1.3);
@@ -922,6 +1058,8 @@ const Scena = (() => {
         redCar();
         blueCar();
         witch();
+        fence();
+        bubbles();
         plane();
         ufo();
         gull();
@@ -1053,6 +1191,7 @@ const Scena = (() => {
 
     // What answers when touched, besides the things to find: name, x, y, radius
     const lively = [
+        ['bolla1', 2985, 310, 74], ['bolla2', 3114, 145, 74], ['bolla3', 3257, 225, 62], ['bolla4', 3431, 172, 62], ['bolla5', 3265, 397, 54],
         ['mucca0', 2640, 1277, 62], ['mucca1', 2796, 1310, 60], ['mucca2', 2952, 1262, 60], ['orso', 1622, 492, 95],
         ['vulcano', 1980, 165, 85], ['ufo', 2328, 70, 60], ['razzo', 3776, 110, 80], ['barca', 1335, 1920, 150],
         ['cubo', 440, 1475, 190], ['tempo', 405, 530, 48], ['cappelli', 3345, 1720, 120], ['contadino', 2505, 1290, 48],
@@ -1060,14 +1199,16 @@ const Scena = (() => {
         ['troia', 3945, 1090, 130], ['nuotatore', 682, 1180, 55], ['boa', 1148, 1668, 34]
     ];
 
+    const lasts = { aereo: LOOP };       // what must finish before it starts again
     function touch(name) {
+        if (lasts[name] && since(name, lasts[name]) >= 0) return;
         start(name);
     }
     function tap(x, y) {
         if (onTap && onTap(x, y)) return;
         for (const n of ['auto', 'blu', 'aereo', 'strega', 'gabbiano']) {
             const p = where[n];
-            if (p && Math.hypot(p[0] - x, p[1] - y) < Math.max(48, 24 / cam.z)) { start(n); return; }
+            if (p && Math.hypot(p[0] - x, p[1] - y) < Math.max(48, 24 / cam.z)) { touch(n); return; }
         }
         const near = lively.map(l => [l, Math.hypot(l[1] - x, l[2] - y) / l[3]]).filter(l => l[1] < 1).sort((a, b) => a[1] - b[1])[0];
         if (near) {

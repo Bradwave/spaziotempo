@@ -1,14 +1,14 @@
-/* Time in the map is in the hourglass. Drag it up and time hurries; down, it slows, stops and then goes back.
-   A tap stops it or sets it going again. It shows what time is doing: upright it runs, on its side it is still,
-   upside down it goes back, and the sand falls at the speed of the map. */
+/* Time in the map works like the volume of a video: a click on the hourglass stops it or sets it going again,
+   and the slider that opens above it changes its speed: forwards in the upper half, backwards in the lower.
+   The hourglass shows what time is doing: upright it runs, on its side it is still, upside down it goes back. */
 const Clessidra = (() => {
     const $ = id => document.getElementById(id);
-    const glass = $('b-clessidra'), canvas = glass.querySelector('canvas'), ladder = $('scala');
+    const glass = $('b-clessidra'), canvas = glass.querySelector('canvas'), slider = $('scala'), group = glass.parentElement;
     const calm = Scena.calm, PI = Math.PI, Q = PI / 2;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    const STEPS = [-3, -2, -1, 0, 0.5, 1, 2, 3];
-    let want = calm ? 0 : 1, speed = want, forced = false, held = null;
+    const MOST = 3;
+    let want = calm ? 0 : 1, kept = 1, speed = want, forced = false, held = null;
     // the glass turns to where it should be, the sand follows a little late
     let angle = calm ? Q : 0, spin = 0, slosh = angle, wave = 0, run = 0;
 
@@ -90,7 +90,7 @@ const Clessidra = (() => {
 
     let before = 0;
     Scena.eachFrame(() => {
-        const now = performance.now(), dt = Math.min(0.04, (now - before) / 1000 || 0.016), aim = forced ? -3 : want;
+        const now = performance.now(), dt = Math.min(0.04, (now - before) / 1000 || 0.016), aim = forced ? -MOST : want;
         before = now;
         // speed glides from one value to the next, and the glass turns with it
         speed += (aim - speed) * Math.min(1, dt * 6);
@@ -109,83 +109,86 @@ const Clessidra = (() => {
         draw();
     });
 
-    // The ladder beside it, only while it is being used: a notch for each speed, the usual one longer
-    const NOTCH = 12, usual = STEPS.indexOf(1);
-    const notches = STEPS.map((v, i) => {
-        const n = document.createElement('i');
-        if (i === usual) n.className = 'solito';
-        ladder.append(n);
-        return n;
-    });
+    const thumb = slider.querySelector('b'), fill = slider.querySelector('u'), LONG = 108;       // px from one end to the other
+    const place = v => (MOST - v) / (2 * MOST) * LONG;
+    slider.querySelector('i').style.top = place(1) + 'px';
     function tell() {
-        const v = forced ? -3 : want, at = STEPS.indexOf(v), base = held ? held.from : at;
-        ladder.style.transform = `translateY(${(base - (STEPS.length - 1)) * NOTCH}px)`;
-        notches.forEach((n, i) => { n.classList.toggle('ora', i === at); n.style.top = (STEPS.length - 1 - i) * NOTCH + 'px'; });
+        const v = forced ? -MOST : want;
+        thumb.style.top = place(v) + 'px';
+        fill.style.top = place(Math.max(v, 0)) + 'px';
+        fill.style.height = Math.abs(v) / (2 * MOST) * LONG + 'px';
         glass.classList.toggle('indietro', v < 0);
-        glass.setAttribute('aria-valuenow', v);
-        glass.setAttribute('aria-valuetext', !v ? 'fermo' : (v < 0 ? 'indietro, ' : '') + 'velocità ' + String(Math.abs(v)).replace('.', ','));
+        glass.title = v ? 'Ferma il tempo' : 'Fai scorrere il tempo';
+        glass.setAttribute('aria-label', glass.title);
+        slider.setAttribute('aria-valuenow', v);
+        slider.setAttribute('aria-valuetext', !v ? 'fermo' : (v < 0 ? 'indietro, ' : '') + 'velocità ' + String(Math.abs(v)).replace('.', ','));
     }
-    function set(v) { forced = false; want = v; tell(); }
-    const step = d => set(STEPS[clamp(STEPS.indexOf(want) + d, 0, STEPS.length - 1)]);
-    // Still, or running as usual
-    const toggle = () => set(want ? 0 : 1);
+    function set(v) {
+        v = clamp(Math.round(v * 10) / 10, -MOST, MOST);
+        // it holds a little at still and at the usual speed, both ways
+        for (const stop of [-1, 0, 1]) if (Math.abs(v - stop) < 0.25) v = stop;
+        forced = false;
+        want = v;
+        if (v) kept = v;
+        tell();
+    }
+    const toggle = () => set(want ? 0 : kept);
 
     /* ---- Hands on it ---- */
 
+    // With a mouse it is open while the pointer is on it (style.css); under a finger it stays a moment longer
     let rest = 0;
     function show(ms) {
-        glass.classList.add('in-uso');
+        group.classList.add('in-uso');
         clearTimeout(rest);
-        if (ms) rest = setTimeout(() => glass.classList.remove('in-uso'), ms);
+        if (ms) rest = setTimeout(() => group.classList.remove('in-uso'), ms);
     }
-    glass.addEventListener('pointerdown', e => {
-        if (e.button) return;
+    group.addEventListener('pointerdown', e => {
         e.stopPropagation();
-        glass.setPointerCapture(e.pointerId);
+        if (e.button) return;
+        const on = slider.contains(e.target);
+        (on ? slider : glass).setPointerCapture(e.pointerId);
         if (forced) set(want);
-        held = { id: e.pointerId, y: e.clientY, from: STEPS.indexOf(want), moved: false };
+        held = { id: e.pointerId, y: e.clientY, from: want, on, moved: on };
         show();
+        if (on) follow(e);
     });
-    glass.addEventListener('pointermove', e => {
+    // On the slider the speed is where the pointer is; from the hourglass it moves by as much as the pointer does
+    function follow(e) {
+        if (held.on) {
+            const box = slider.getBoundingClientRect();
+            set(MOST - (e.clientY - box.top - (box.height - LONG) / 2) / LONG * 2 * MOST);
+        } else set(held.from + (held.y - e.clientY) / LONG * 2 * MOST);
+    }
+    group.addEventListener('pointermove', e => {
         if (!held || e.pointerId !== held.id) return;
-        const d = held.y - e.clientY;
-        if (Math.abs(d) > 6) held.moved = true;
-        if (!held.moved) return;
-        const v = STEPS[clamp(held.from + Math.round(d / NOTCH), 0, STEPS.length - 1)];
-        if (v !== want) set(v);
+        if (Math.abs(held.y - e.clientY) > 6) held.moved = true;
+        if (held.moved) follow(e);
     });
+    let dragged = false;
     const drop = e => {
         if (!held || e.pointerId !== held.id) return;
-        const tapped = !held.moved && e.type === 'pointerup';
+        dragged = held.moved;
         held = null;
-        if (tapped) toggle(); else tell();
-        show(900);
+        show(e.pointerType === 'mouse' ? 1 : 2500);
     };
-    glass.addEventListener('pointerup', drop);
-    glass.addEventListener('pointercancel', drop);
-    // the wheel on it, without zooming the map
-    let turned = 0;
-    glass.addEventListener('wheel', e => {
+    group.addEventListener('pointerup', drop);
+    group.addEventListener('pointercancel', drop);
+    glass.addEventListener('click', e => {
+        const skip = dragged && e.detail;
+        dragged = false;
+        if (!skip) toggle();
+    });
+    group.addEventListener('keydown', e => {
+        const d = { ArrowUp: 0.5, ArrowRight: 0.5, ArrowDown: -0.5, ArrowLeft: -0.5 }[e.key];
+        if (!d) return;
         e.preventDefault(); e.stopPropagation();
-        turned = Math.sign(turned) === -Math.sign(e.deltaY) ? 0 : turned;
-        turned += e.deltaY * (e.deltaMode ? 30 : 1);
-        if (Math.abs(turned) < 40) return;
-        step(turned < 0 ? 1 : -1);
-        turned = 0;
-        show(900);
-    }, { passive: false });
-    glass.addEventListener('keydown', e => {
-        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
-        if (d) step(d);
-        else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) toggle(); }
-        else return;
-        e.preventDefault(); e.stopPropagation();
-        show(900);
+        set(want + d);
     });
     tell();
 
     return {
-        toggle, step,
+        toggle, set,
         // Backwards in a hurry for a while, then as it was
         rewind(ms) {
             forced = true;

@@ -284,7 +284,7 @@ a {
     background: #D9BF80 url("../imgs/mappa.jpg") no-repeat center / cover;
 }
 
-.senza-gl #b-clessidra,
+.senza-gl #tempo,
 body:has(.senza-gl) .notturni {
     display: none;
 }
@@ -393,20 +393,17 @@ body:has(.senza-gl) .notturni {
     cursor: default;
 }
 
-/* The hourglass, above the zoom: dragged up or down it changes the speed of time */
-#b-clessidra {
+/* The hourglass, above the zoom. Its slider opens over it, like the volume of a video */
+#tempo {
     position: relative;
     touch-action: none;
-    cursor: ns-resize;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
 }
 
-#zoom #b-clessidra.indietro {
-    outline: 1px solid var(--accent);
-    background: var(--accent-wash);
-    color: var(--accent);
+#b-clessidra {
+    display: flex;
 }
 
 #b-clessidra canvas {
@@ -416,54 +413,72 @@ body:has(.senza-gl) .notturni {
     opacity: 1;
 }
 
-/* the ladder of the speeds, only while it is in use */
+#b-clessidra.indietro {
+    outline: 1px solid var(--accent);
+    background: var(--accent-wash);
+    color: var(--accent);
+}
+
 #scala {
     position: absolute;
-    right: calc(100% + 7px);
-    top: 50%;
-    width: 22px;
-    height: 84px;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-#scala::before {
-    content: "";
-    position: absolute;
-    inset: -9px 0;
+    left: -1px;
+    right: -1px;
+    bottom: 100%;
+    padding: 13px 0;
     border: 1px solid var(--border);
     background: var(--bg);
+    cursor: pointer;
+    visibility: hidden;
+    /* time to come back if the pointer slips off */
+    transition: visibility 0s 0.35s;
 }
 
-#scala i {
-    position: absolute;
-    right: 5px;
-    width: 5px;
-    height: 2px;
-    margin-top: -1px;
-    background: var(--thumb);
-}
-
-#scala .solito {
-    width: 10px;
-    background: var(--muted);
-}
-
-#scala .ora {
-    width: 10px;
-    height: 4px;
-    margin-top: -2px;
-    background: var(--accent);
-}
-
-.in-uso #scala {
+.in-uso #scala,
+#tempo:focus-within:has(:focus-visible) #scala {
     visibility: visible;
+    transition-delay: 0s;
 }
 
 @media (hover: hover) {
-    #b-clessidra:hover #scala {
+    #tempo:hover #scala {
         visibility: visible;
+        transition-delay: 0s;
     }
+}
+
+/* the line, the mark of still in the middle, that of the usual speed, how far from still, the handle */
+#scala span {
+    position: relative;
+    display: block;
+    height: 108px;
+    background:
+        linear-gradient(var(--thumb), var(--thumb)) center / 13px 1px no-repeat,
+        linear-gradient(var(--border), var(--border)) center / 2px 100% no-repeat;
+}
+
+#scala span > * {
+    position: absolute;
+    left: 50%;
+}
+
+#scala i {
+    width: 7px;
+    height: 1px;
+    margin-left: -3.5px;
+    background: var(--thumb);
+}
+
+#scala u {
+    width: 2px;
+    margin-left: -1px;
+    background: var(--accent);
+}
+
+#scala b {
+    width: 13px;
+    height: 13px;
+    margin: -6.5px 0 0 -6.5px;
+    background: var(--accent);
 }
 
 #zoom {
@@ -472,6 +487,7 @@ body:has(.senza-gl) .notturni {
     display: grid;
 }
 
+#tempo + .icon-btn,
 #zoom .icon-btn + .icon-btn {
     border-top-color: var(--border);
 }

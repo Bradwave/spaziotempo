@@ -53,7 +53,10 @@
         <div id="segnavia"></div>
 
         <div id="zoom" class="hud">
-            <div class="icon-btn" id="b-clessidra" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="-3" aria-valuemax="3" aria-label="Il tempo nella mappa"><canvas></canvas><span id="scala"></span></div>
+            <div id="tempo">
+                <button type="button" class="icon-btn" id="b-clessidra"><canvas></canvas></button>
+                <div id="scala" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="-3" aria-valuemax="3" aria-label="Velocità del tempo nella mappa"><span><i></i><u></u><b></b></span></div>
+            </div>
             <button type="button" class="icon-btn" id="b-piu" title="Ingrandisci" aria-label="Ingrandisci"><svg class="ic"><use href="#i-piu"/></svg></button>
             <button type="button" class="icon-btn" id="b-meno" title="Rimpicciolisci" aria-label="Rimpicciolisci"><svg class="ic"><use href="#i-meno"/></svg></button>
         </div>

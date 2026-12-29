@@ -1347,7 +1347,7 @@ const Scena = (() => {
     resize();
 
     return {
-        W, H, cam, view, focus, calm, flyTo, toScreen, ring, start, zoomAt, minZoom,
+        W, H, cam, view, focus, calm, flyTo, toScreen, ring, start,
         ready: init().then(() => { stage.classList.add('pronta'); }),
         run: () => requestAnimationFrame(t => { before = t; frame(t); }),
         whole: (margins = false) => { whole = margins; flyTo(W / 2, H / 2, 1e6, 0.7); },
@@ -1358,8 +1358,6 @@ const Scena = (() => {
         onTouch: f => listeners.push(f),
         set onTap(f) { onTap = f; },
         get speed() { return speed; },
-        set speed(v) { speed = v; },
-        get time() { return T; },
-        set time(v) { T = v; }
+        set speed(v) { speed = v; }
     };
 })();

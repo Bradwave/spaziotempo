@@ -302,9 +302,7 @@
 
     /* ---- Time ---- */
 
-    // The hourglass and its two buttons move it: see clessidra.js
-
-    // Touching the magic clock in the castle turns the hourglass over for a while
+    // The hourglass moves it: see clessidra.js. Touching the magic clock in the castle turns it back for a while
     let back = false;
     Scena.onTouch(name => {
         if (name !== 'tempo' || back) return;

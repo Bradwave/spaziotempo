@@ -4,7 +4,7 @@ Una mappa illustrata da esplorare, con 14 problemi di matematica e fisica sullo 
 
 Online su [bradwave.github.io/spaziotempo](https://bradwave.github.io/spaziotempo/).
 
-- La mappa è viva: si trascina, si ingrandisce, si tocca. Il tempo si può rallentare, fermare e far scorrere all'indietro.
+- La mappa è viva: si trascina, si ingrandisce, si tocca. Con la clessidra il tempo si può accelerare, fermare e far scorrere all'indietro.
 - C'è anche la notte: finestre accese, stelle, fari e lucciole, e sei cose che escono solo con il buio. La prima visita è sempre di giorno.
 - Un pulsante mostra il disegno intero, senza niente sopra.
 - Quasi ogni problema ha qualcosa da provare: un cubo da aprire, un bagnino da far tuffare, una costruzione con riga e compasso.
@@ -15,6 +15,7 @@ Online su [bradwave.github.io/spaziotempo](https://bradwave.github.io/spaziotemp
 - `js/scena.js`: la mappa e tutto quello che si muove (WebGL 2 e canvas, nessuna libreria)
 - `js/problemi.js`: testi e risposte dei problemi, cose da trovare
 - `js/giochi.js`: gli esperimenti dentro i problemi
-- `js/pagina.js`: segnavia, schede, taccuino, controllo del tempo
+- `js/clessidra.js`: la clessidra che regola il tempo della mappa
+- `js/pagina.js`: segnavia, schede, taccuino, pulsanti e tasti
 
 Non serve compilare: basta servire la cartella, per esempio con `python3 -m http.server`.

@@ -8,12 +8,16 @@ const Clessidra = (() => {
     const calm = Scena.calm, PI = Math.PI, Q = PI / 2;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-    const MOST = 3;
-    let want = calm ? 0 : 1, kept = 1, speed = want, forced = false, held = null;
-    // turns: how many times the sand has come down; the last part of each is the glass turning over
-    const PERIOD = 7, FALL = 0.86, FULL = 0.82;
-    let turns = 0.3, lying = calm && !want ? 1 : 0, fall = 0, bed = Q;
-    // the glass, and the sand that follows it a little late
+    const MOST = 3;             // the fastest, both ways
+    const PERIOD = 7;           // seconds for the sand to come down and the glass to turn over
+    const FALL = 0.86;          // the part of them that goes to the sand
+    const FULL = 0.82;          // how much of a bulb the sand fills
+
+    // The speed that was chosen, the last one that was not still, the one there is now, and whether the castle clock has taken over
+    let want = calm ? 0 : 1, kept = 1, speed = want, forced = false;
+    // How many times the sand has come down; how far the glass is lying down (1 is flat), how fast it gets there, at which angle
+    let turns = 0.3, lying = calm ? 1 : 0, fall = 0, bed = Q, still = calm;
+    // The angle of the glass, and that of the sand, which follows a little late
     let angle = lying * Q, slosh = angle, wave = 0;
 
     /* ---- Drawing: the line of the other icons, 24 units wide ---- */
@@ -38,6 +42,7 @@ const Clessidra = (() => {
         for (let x = -G.w, i = 0; x <= G.w; x += 0.4, i++)
             for (let y = 0.4 * (i * 0.618 % 1); y < G.h; y += 0.4) if (c.isPointInPath(x, y)) inside.push([x, y]);
     }
+    // How far down (along s, k) the sand of a bulb begins, when it fills this much of it
     function level(side, s, k, full) {
         const d = inside.map(([x, y]) => side * (x * s + y * k)).sort((p, q) => q - p);
         return d[Math.min(d.length - 1, Math.floor(d.length * full))];
@@ -47,6 +52,7 @@ const Clessidra = (() => {
         if (!px) return;
         if (canvas.width !== px || canvas.height !== px) canvas.width = canvas.height = px;
         const c = canvas.getContext('2d'), look = getComputedStyle(glass), upright = Math.abs(Math.cos(angle));
+        // the bulb that is filling up, and how much has come down
         const n = Math.floor(turns), down = n % 2 ? -1 : 1, fallen = Math.min(1, (turns - n) / FALL);
         const s = Math.sin(slosh), k = Math.cos(slosh);
         c.setTransform(px / 24, 0, 0, px / 24, px / 2, px / 2);
@@ -59,6 +65,7 @@ const Clessidra = (() => {
         for (const side of [-1, 1]) {
             const full = FULL * (side === down ? fallen : 1 - fallen);
             if (full < 0.01) continue;
+            // a hollow in the sand that goes, a heap in the sand that comes
             const h = level(side, s, k, full), bump = (side * k < 0 ? 1.6 : -1.6) * upright * upright * Math.min(1, 5 * fallen * (1 - fallen));
             c.save();
             c.beginPath();
@@ -74,6 +81,7 @@ const Clessidra = (() => {
             c.fill();
             c.restore();
         }
+        // the sand on its way down
         if (speed && fallen < 1 && upright > 0.9) {
             c.lineWidth = 1.3;
             c.setLineDash([2, 1.2]);
@@ -96,11 +104,11 @@ const Clessidra = (() => {
 
     /* ---- Every frame ---- */
 
-    let before = 0, still = false;
+    let before = 0;
     Scena.eachFrame(() => {
         const now = performance.now(), dt = Math.min(0.04, (now - before) / 1000 || 0.016), aim = forced ? -MOST : want;
         before = now;
-        // speed glides from one value to the next, and the glass turns with it
+        // speed glides from one value to the next
         speed += (aim - speed) * Math.min(1, dt * 6);
         if (calm || Math.abs(aim - speed) < 0.02) speed = aim;
         if (aim) still = false;
@@ -121,6 +129,8 @@ const Clessidra = (() => {
         draw();
     });
 
+    /* ---- The slider ---- */
+
     const thumb = slider.querySelector('b'), fill = slider.querySelector('u'), LONG = 108;       // px from one end to the other
     const place = v => (MOST - v) / (2 * MOST) * LONG;
     // a notch for each whole speed; longer at still, darker at the usual one
@@ -137,7 +147,7 @@ const Clessidra = (() => {
         thumb.style.top = place(v) + 'px';
         fill.style.top = place(Math.max(v, 0)) + 'px';
         fill.style.height = Math.abs(v) / (2 * MOST) * LONG + 'px';
-        for (const [n, at] of notches) n.classList.toggle('preso', v > 0 ? at >= 0 && at <= v : v < 0 && at <= 0 && at >= v);
+        for (const [n, at] of notches) n.classList.toggle('preso', v !== 0 && at * v >= 0 && Math.abs(at) <= Math.abs(v));
         glass.classList.toggle('indietro', v < 0);
         glass.title = v ? 'Ferma il tempo' : 'Fai scorrere il tempo';
         glass.setAttribute('aria-label', glass.title);
@@ -154,6 +164,8 @@ const Clessidra = (() => {
     const toggle = () => set(want ? 0 : kept);
 
     /* ---- Hands on it ---- */
+
+    let held = null, dragged = false;        // the pointer that is on it, and whether the last one moved
 
     // With a mouse it is open while the pointer is on it (style.css); under a finger it stays a moment longer
     let rest = 0;
@@ -184,7 +196,6 @@ const Clessidra = (() => {
         if (Math.abs(held.y - e.clientY) > 6) held.moved = true;
         if (held.moved) follow(e);
     });
-    let dragged = false;
     const drop = e => {
         if (!held || e.pointerId !== held.id) return;
         dragged = held.moved;
@@ -207,13 +218,12 @@ const Clessidra = (() => {
     tell();
 
     return {
-        toggle, set,
+        toggle,
         // Backwards in a hurry for a while, then as it was
         rewind(ms) {
             forced = true;
             tell();
             setTimeout(() => { if (forced) { forced = false; tell(); } }, ms);
-        },
-        get speed() { return speed; }, get angle() { return angle; }
+        }
     };
 })();

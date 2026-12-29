@@ -1,6 +1,6 @@
 // Something to try in each problem. GIOCHI[name](box, done) builds it; done() marks the problem as solved.
 const GIOCHI = (() => {
-    const RED = 'var(--accent)', BLUE = 'var(--blue)', INK = 'var(--ink)', GREY = 'var(--muted)', GREEN = 'var(--good)', BLACK = '#05080A';
+    const RED = 'var(--accent)', BLUE = 'var(--blue)', INK = 'var(--ink)', GREY = 'var(--muted)', GREEN = 'var(--good)';
     const NS = 'http://www.w3.org/2000/svg';
     const num = (v, d = 1) => v.toFixed(d).replace('.', ',').replace('-', '−');
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -699,6 +699,5 @@ const GIOCHI = (() => {
         paint();
     }
 
-    return { cubo, soccorso, cappelli, scacchi, mucche, tempo, fascia, bosco, orso, radice, strade, alfabeto, triangolo, prova: { delaunay, angles, circle2, CORNERS } };
+    return { cubo, soccorso, cappelli, scacchi, mucche, tempo, fascia, bosco, orso, radice, strade, alfabeto, triangolo };
 })();
-if (typeof module !== 'undefined') module.exports = GIOCHI;

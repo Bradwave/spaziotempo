@@ -409,8 +409,8 @@ body:has(.senza-gl) .notturni {
 
 #b-clessidra canvas {
     position: static;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     opacity: 1;
 }
 

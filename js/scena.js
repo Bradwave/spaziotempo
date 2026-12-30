@@ -153,6 +153,7 @@ const Scena = (() => {
 
     /* ---- Drawing on the graphics card ---- */
 
+    const LAMPS = 13;
     const vert = `#version 300 es
     precision highp float;
     in vec2 a; out vec2 v;
@@ -180,8 +181,8 @@ const Scena = (() => {
     in vec2 v; out vec4 o;
     uniform sampler2D img, zone, flow, luci;
     uniform float T, flash, glow, hue, night;
-    uniform vec4 lamp[8];  // x, y, reach, strength
-    uniform vec3 tone[8];
+    uniform vec4 lamp[${LAMPS}];  // x, y, reach, strength
+    uniform vec3 tone[${LAMPS}];
     uniform vec4 focus; // x, y, radius, amount
     uniform vec4 ufo;   // x, y, length and strength of its beam
     float beam(vec2 p) {
@@ -241,7 +242,7 @@ const Scena = (() => {
             vec3 k = pale * mix(vec3(.28, .35, .56), vec3(.1, .17, .38) + .08 * (v.y / 500.), sky) + vec3(.004, .01, .03);
             k += m.r * smoothstep(.9, .96, w) * vec3(.16, .2, .26);
             vec3 shine = vec3(1., .62, .27) * halo.r * 1.5 + vec3(.3, .85, 1.) * halo.g * 1.1;
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < ${LAMPS}; i++) {
                 vec2 a = (v - lamp[i].xy) / lamp[i].z;
                 shine += tone[i] * lamp[i].w * exp(-dot(a, a));
             }
@@ -353,7 +354,8 @@ const Scena = (() => {
             [ux - 52 * long, uy + 230 * long, 95 * long, 0.7 + 0.2 * sin(T * 3), 0.5, 1, 0.8],
             [405, 530, 90, 1 + 0.3 * sin(T * 2.2) + (c < 0 ? 0 : 1), 1, 0.35, 0.8],
             [3777, 230, 150, z < 0 ? 0 : 2.2 * (1 - z / 6), 1, 0.7, 0.4],
-            [...(spark || [0, 0]).slice(0, 2), 90, spark ? 1.7 : 0, 1, 0.92, 0.45]
+            [...(spark || [0, 0]).slice(0, 2), 90, spark ? 1.7 : 0, 1, 0.92, 0.45],
+            ...Object.values(finds).filter(f => f.lamp).map(f => { const [x, y] = f.at(); const [r, k, ...tone] = f.lamp(); return [x, y, r, k, ...tone]; })
         ];
     }
 
@@ -922,170 +924,252 @@ const Scena = (() => {
     const meadows = [[3330, 1650, 330, 150], [1500, 1215, 170, 60], [880, 480, 150, 80], [2100, 560, 260, 110], [2620, 1560, 260, 130], [3000, 1960, 260, 90]];
     function nightLife() {
         if (!night) return;
-        const x = 1568, y = 52, g = ctx.createRadialGradient(x, y, 20, x, y, 120);
-        g.addColorStop(0, '#fff4cf55');
-        g.addColorStop(1, '#fff4cf00');
-        ctx.globalAlpha = night;
-        ctx.fillStyle = g;
-        ctx.fillRect(x - 120, y - 120, 240, 240);
-        ctx.fillStyle = '#fff4cf';
-        ctx.beginPath();
-        ctx.arc(x, y, 30, PI * 0.36, PI * 1.64);
-        ctx.arc(x + 15, y, 24.4, PI * 1.57, PI * 0.43, true);
-        ctx.fill();
+        painted(1568, 52, 70, 'luna', moon);
         const k = mod(T, 13) / 0.9;
         if (k < 1) {
+            // a shooting star: one stroke of the brush, thinner at its tail
             const n = Math.floor(T / 13), u = 1150 + rnd(n) * 1500 + k * 330, v = 20 + rnd(n + 5) * 70 + k * 80;
-            const t = ctx.createLinearGradient(u - 130, v - 32, u, v);
-            t.addColorStop(0, '#ffffff00');
-            t.addColorStop(1, '#ffffff');
-            ctx.globalAlpha = night * sin(k * PI);
-            ctx.strokeStyle = t;
-            ctx.lineWidth = 4;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(u - 130, v - 32);
-            ctx.lineTo(u, v);
-            ctx.stroke();
+            painted(u, v, 150, '', () => { for (let i = 0; i < 46; i++) dab('#c9d3f2', -i * 2.9, -i * 0.72, 2.6 * (1 - i / 50), 1.9 * (1 - i / 50), 0.25, i + n, (1 - i / 46) * sin(k * PI)); });
         }
-        ctx.globalAlpha = 1;
         for (let i = 0; i < 60; i++) {
             const m = meadows[i % meadows.length], a = rnd(i) * 7, b = rnd(i + 31) * 7;
             const u = m[0] + sin(T * 0.11 * (1 + rnd(i + 3)) + a) * m[2] * 0.7 + sin(T * 0.5 + b) * m[2] * 0.2;
             const v = m[1] + cos(T * 0.13 * (1 + rnd(i + 8)) + b) * m[3] * 0.7 + sin(T * 0.8 + a) * m[3] * 0.2;
-            const s = Math.max(0, sin(T * (0.9 + rnd(i + 12)) + a)) * night;
-            puff(u, v, 13, '#d8ff7a', s * 0.1, true);
-            puff(u, v, 8, '#d8ff7a', s * 0.16, true);
-            puff(u, v, 3.4, '#f0ffb0', s, true);
+            const on = Math.max(0, sin(T * (0.9 + rnd(i + 12)) + a)) * night;
+            if (on > 0.02) { ctx.globalAlpha = on * 0.9; ctx.drawImage(firefly(i % 3), u - 14, v - 14, 28, 28); }
         }
-        for (const id in nightFinds) drawFind(id);
+        ctx.globalAlpha = 1;
+        for (const id in finds) drawFind(id);
     }
 
     /* ---- Things to find that are there only at night ---- */
 
-    function glowing(x, y, r, color, k) {
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, color);
-        g.addColorStop(1, color.slice(0, 7) + '00');
-        ctx.globalAlpha = k * night;
-        ctx.fillStyle = g;
-        ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-        ctx.globalAlpha = night;
+    // They are painted like the rest: uneven edges, dabs and rings of the same few colours, at the resolution
+    // of the drawing. Their light is not painted: it is a lamp of the map, so it falls on what is around them.
+    const canvases = {};
+    function painted(x, y, r, name, draw, alpha = 1) {
+        const c = canvases[name] || (canvases[name] = document.createElement('canvas')), side = Math.ceil(r * 2);
+        // what does not move is painted once
+        const still = name === 'luna';
+        if (!still || !c.done) {
+            c.width = c.height = side;
+            c.done = true;
+            const was = ctx;
+            ctx = c.getContext('2d');
+            ctx.translate(side / 2, side / 2);
+            draw();
+            ctx = was;
+        }
+        ctx.save();
+        ctx.globalAlpha = night * alpha;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(c, x - side / 2, y - side / 2);
+        ctx.restore();
     }
-    const shape = (color, ...p) => { ctx.fillStyle = color; ctx.beginPath(); polygon(...p); ctx.fill(); };
-    const oval = (color, x, y, a, b, turn = 0) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, a, b, turn, 0, 7); ctx.fill(); };
+    // A patch of paint: the outline goes near the points, never exactly through them
+    function patch(color, points, seed, rough = 1.6, alpha = 1) {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        let n = seed * 13.7;
+        points.forEach(([x, y], i) => {
+            const [u, v] = points[(i + 1) % points.length], m = Math.max(1, Math.round(Math.hypot(u - x, v - y) / 4));
+            for (let j = 0; j < m; j++) { n++; ctx.lineTo(mix(x, u, j / m) + (rnd(n) - 0.5) * rough, mix(y, v, j / m) + (rnd(n + 0.5) - 0.5) * rough); }
+        });
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+    }
+    const round = (x, y, a, b, turn = 0, n = 14) => Array.from({ length: n }, (_, i) => { const t = i / n * 2 * PI, u = cos(t) * a, v = sin(t) * b; return [x + u * cos(turn) - v * sin(turn), y + u * sin(turn) + v * cos(turn)]; });
+    const dab = (color, x, y, a, b, turn, seed, alpha) => patch(color, round(x, y, a, b, turn), seed, Math.min(a, b) * 0.4, alpha);
+    // A stroke of the brush, of uneven width
+    function stroke(color, points, width, seed, alpha = 1) {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = alpha;
+        let n = seed * 7.3;
+        for (let i = 1; i < points.length; i++) {
+            const [x, y] = points[i - 1], [u, v] = points[i], m = Math.max(1, Math.ceil(Math.hypot(u - x, v - y) / (width * 0.35)));
+            for (let j = 0; j <= m; j++) { n++; ctx.beginPath(); ctx.arc(mix(x, u, j / m), mix(y, v, j / m), width * (0.38 + rnd(n) * 0.2), 0, 7); ctx.fill(); }
+        }
+        ctx.globalAlpha = 1;
+    }
+    const hoop = (color, x, y, a, b, width, seed, alpha) => { const p = round(x, y, a, b, rnd(seed) * 0.6 - 0.3, 16); stroke(color, p.slice(0, 14), width, seed, alpha); };
+
+    function moon() {
+        const outer = [], inner = [];
+        for (let i = 0; i <= 26; i++) { const a = PI * (0.36 + 1.28 * i / 26); outer.push([cos(a) * 30, sin(a) * 30]); }
+        for (let i = 0; i <= 20; i++) { const a = PI * (1.57 - 1.14 * i / 20); inner.push([15 + cos(a) * 24.4, sin(a) * 24.4]); }
+        // a broken ring of light, like the rings on the hills
+        for (const [r, from, to, seed] of [[45, 2.2, 3.6, 3], [46, 4.1, 4.9, 4], [58, 2.7, 3.5, 5]]) stroke('#6b7cc0', Array.from({ length: 14 }, (_, i) => { const a = mix(from, to, i / 13); return [cos(a) * r, sin(a) * r]; }), 4, seed, 0.35);
+        patch('#d9cf9f', [...outer, ...inner], 1, 1.8);
+        patch('#efe7c0', [...outer.slice(5, 20).map(([x, y]) => [x * 0.95, y * 0.95]), ...outer.slice(5, 20).reverse().map(([x, y]) => [x * 0.86 + 1, y * 0.9])], 2, 1.6);
+        for (const [x, y, a, b] of [[-19, 9, 3.4, 2.6], [-22, -7, 2.4, 3], [-9, 21, 3, 2], [-12, -20, 2.6, 1.8]]) dab('#b7ac84', x, y, a, b, 0.4, x, 0.8);
+    }
+    const flies = [];
+    function firefly(i) {
+        if (flies[i]) return flies[i];
+        const c = flies[i] = document.createElement('canvas'), was = ctx;
+        c.width = c.height = 28;
+        ctx = c.getContext('2d');
+        ctx.translate(14, 14);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
+        g.addColorStop(0, '#b9d86a55');
+        g.addColorStop(1, '#b9d86a00');
+        ctx.fillStyle = g;
+        ctx.fillRect(-14, -14, 28, 28);
+        dab('#d3e58c', 0, 0, 3 - i * 0.5, 2, i, i + 1);
+        ctx = was;
+        return c;
+    }
+
     const people = new Image();     // the characters cut out of the drawing, also used by the experiments
     people.src = 'imgs/attori.webp';
+    let nightMouse = null;
+    function mouse() {              // the little mouse of the drawing, in the dark
+        if (nightMouse || !people.complete || !people.naturalWidth) return nightMouse;
+        const c = nightMouse = document.createElement('canvas'), k = c.getContext('2d');
+        c.width = 142;
+        c.height = 84;
+        k.drawImage(people, 765, 429, 142, 84, 0, 0, 142, 84);
+        k.globalCompositeOperation = 'source-atop';
+        // warm in front, where the light is, and then the colours of the night
+        const g = k.createLinearGradient(0, 0, 142, 0);
+        for (const [at, color] of [[0, '#c08a4ecc'], [0.35, '#5f5a72b0'], [1, '#20283fcc']]) g.addColorStop(at, color);
+        k.globalCompositeOperation = 'multiply';
+        k.fillStyle = g;
+        k.fillRect(0, 0, 142, 84);
+        k.globalCompositeOperation = 'destination-in';
+        k.drawImage(people, 765, 429, 142, 84, 0, 0, 142, 84);
+        return c;
+    }
+
     const bear = [[0, 0], [27, -7], [48, 5], [70, 17], [76, 40], [112, 43], [118, 15]];
-    const nightFinds = {
-        tenda: [885, 128, () => {
-            const t = since('tenda', 3);
-            glowing(0, 0, 80, '#ffae45', 0.55 + sin(T * 5) * 0.04);
-            shape('#c8682a', 4, -24, 38, 14, 12, 18);
-            shape('#ffb648', 4, -24, 12, 18, -30, 15);
-            shape('#ffe39a', 3, -13, 6, 17, -13, 16);
-            // whoever is inside waves when touched
-            const w = t < 0 ? 0 : sin(t * 9) * 5;
-            oval('#7a3d1e', -2, 5, 3.4, 3.4);
-            shape('#7a3d1e', -6, 16, -4, 8, 1, 8, 3, 16);
-            if (t >= 0) { ctx.strokeStyle = '#7a3d1e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1, 10); ctx.lineTo(6, 3 + w * 0.4); ctx.stroke(); }
-            ctx.strokeStyle = '#e8c08a';
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.moveTo(-30, 15); ctx.lineTo(-40, 20); ctx.moveTo(38, 14); ctx.lineTo(48, 17);
-            ctx.stroke();
-        }],
-        gufo: [856, 226, () => {
-            const look = clamp(sin(T * 0.4) * 3, -1, 1) * 1.8, blink = mod(T, 5.3) < 0.16 ? 0.1 : 1;
-            ctx.translate(0, hop('gufo', 20));
-            oval('#3c3346', 0, 6, 13, 18);
-            shape('#3c3346', -12, -4, -11, -18, -3, -11);
-            shape('#3c3346', 12, -4, 11, -18, 3, -11);
-            oval('#6f6175', 0, 11, 7.5, 11);
-            for (let i = 0; i < 3; i++) oval('#4c4157', -3 + i * 3, 9 + (i % 2) * 5, 1.3, 2);
-            for (const e of [-5.5, 5.5]) {
-                glowing(e, -3, 15, '#ffe15a', 0.35 * blink);
-                oval('#ffe15a', e, -3, 5.3, 5.3 * blink);
-                oval('#1a1522', e + look, -3, 2.4, 2.6 * blink);
+    // at: where it is now · lamp: reach, strength, colour of its light · size: half the side of what is painted
+    const finds = {
+        tenda: {
+            at: () => [885, 128], size: 62, lamp: () => [90, 0.9 + sin(T * 5) * 0.05 + (since('tenda', 3) < 0 ? 0 : 0.5), 1, 0.62, 0.27],
+            draw() {
+                const t = since('tenda', 3), w = t < 0 ? 0 : sin(t * 9) * 5;
+                patch('#0e1420', [[-34, 16], [14, 22], [46, 15], [58, 21], [20, 29], [-24, 24]], 1, 3, 0.7);      // its shadow
+                patch('#6e4334', [[4, -25], [21, -6], [39, 14], [12, 19]], 2, 2.2);
+                patch('#c4803c', [[4, -25], [12, 19], [-8, 18], [-31, 15]], 3, 2.2);
+                patch('#e0a95a', [[1, -14], [6, 17], [-8, 17], [-16, 15]], 4, 2);
+                patch('#f1d594', [[1, -5], [4, 17], [-10, 16]], 5, 1.6);
+                for (const [x, y, a, b, c] of [[20, 4, 3.4, 2.2, '#8a5a40'], [27, 13, 3, 1.8, '#52323a'], [15, -6, 2, 2.6, '#8a5a40'], [-20, 12, 2.6, 1.8, '#a9692f'], [-9, -1, 2, 2.6, '#a9692f']]) dab(c, x, y, a, b, 0.7, x);
+                hoop('#8a5a40', 24, 8, 5, 3, 1.3, 9, 0.6);
+                stroke('#e9c78b', [[4, -25], [-13, -4], [-31, 15]], 1.7, 6, 0.8);
+                stroke('#3a2530', [[4, -28], [5, -10]], 1.6, 7);
+                dab('#4b2a22', -3, 5, 3.4, 3.4, 0, 8);
+                patch('#4b2a22', [[-7, 17], [-5, 8], [0, 8], [2, 17]], 9, 1.2);
+                if (t >= 0) stroke('#4b2a22', [[0, 10], [6, 3 + w * 0.4]], 2, 10);
+                stroke('#8d8372', [[-31, 14], [-42, 20]], 1.2, 11);
+                stroke('#8d8372', [[39, 13], [50, 18]], 1.2, 12);
+                for (const [x, y] of [[-37, 22], [-20, 22], [31, 21], [44, 20]]) dab('#3d4a3c', x, y, 4, 2, 0.2, x);
             }
-            shape('#e39a3a', -2, 1, 2, 1, 0, 5);
-        }],
-        fantasma: [128, 448, () => {
-            const t = since('fantasma', 4), gone = t < 0 ? 0 : t < 0.8 ? soft(t / 0.8) : t < 2.4 ? 1 : 1 - soft((t - 2.4) / 1.2);
-            ctx.translate(sin(T * 0.4) * 26, sin(T * 0.9) * 7 - gone * 30);
-            glowing(0, 0, 58, '#bfe0ff', 0.4 * (1 - gone));
-            ctx.globalAlpha = night * 0.86 * (1 - gone);
-            ctx.fillStyle = '#e9f3ff';
-            ctx.beginPath();
-            ctx.moveTo(-15, 20);
-            ctx.lineTo(-15, -6);
-            ctx.arc(0, -6, 15, PI, 0);
-            for (let i = 0; i <= 12; i++) ctx.lineTo(15 - i * 2.5, 21 + sin(i * 1.57 + T * 4) * 3.4);
-            ctx.fill();
-            oval('#2b3350', -5, -6, 2.4, 3.6);
-            oval('#2b3350', 6, -6, 2.4, 3.6);
-            oval('#2b3350', 1, 3, 2.6, 3 + Math.max(0, sin(T * 1.1)) * 1.6);
-        }],
-        medusa: [172, 1985, () => {
-            const p = sin(T * 1.6), w = 23 - p * 3, h = 19 + p * 3;
-            ctx.translate(sin(T * 0.3) * 14, sin(T * 0.8) * 9 + hop('medusa', 26));
-            glowing(0, 0, 85, '#4fe3ff', 0.5);
-            ctx.lineCap = 'round';
-            for (let i = 0; i < 6; i++) {
-                const x = (i - 2.5) * 7;
-                ctx.strokeStyle = i % 2 ? '#8ff3ff' : '#ff9ad8';
-                ctx.lineWidth = 2.4;
-                ctx.beginPath();
-                ctx.moveTo(x, 2);
-                for (let j = 1; j <= 7; j++) ctx.lineTo(x + sin(T * 2 - j * 0.8 + i) * j * 0.8, 2 + j * (5 + (i % 2) * 1.6));
-                ctx.stroke();
+        },
+        gufo: {
+            at: () => [856, 226], size: 40, lamp: () => [26, 0.35, 1, 0.85, 0.3],
+            draw() {
+                const look = clamp(sin(T * 0.4) * 3, -1, 1) * 1.6, blink = mod(T, 5.3) < 0.16 ? 0.12 : 1, up = hop('gufo', 20);
+                stroke('#3a3226', [[-26, 27], [-8, 23], [10, 24], [30, 17]], 4, 1);        // the branch
+                stroke('#3a3226', [[12, 23], [19, 30]], 2.4, 2);
+                ctx.translate(0, up);
+                patch('#2e2a36', [[-12, -19], [-5, -12], [5, -12], [12, -19], [14, -4], [13, 14], [6, 24], [-6, 24], [-13, 14], [-14, -4]], 3, 2.4);
+                patch('#47404c', round(0, 11, 7.5, 11), 4, 2);
+                for (const [x, y] of [[-3, 6], [3, 7], [0, 12], [-4, 15], [4, 16]]) dab('#6a5f63', x, y, 1.7, 2.3, 0, x + y);
+                stroke('#47404c', [[-12, 0], [-11, 13]], 2.2, 5);
+                stroke('#201d28', [[12, 0], [11, 14]], 2.6, 6);
+                for (const e of [-5.5, 5.5]) {
+                    dab('#c9a94a', e, -3, 5, 5 * blink, 0, e + 9);
+                    dab('#e8d07a', e - 1, -4, 2.6, 2.4 * blink, 0, e + 12);
+                    dab('#15131c', e + look, -3, 2.3, 2.6 * blink, 0, e + 15);
+                }
+                dab('#a8763a', 0, 2.5, 1.7, 2.8, 0, 7);
+                ctx.translate(0, -up);
+                for (const x of [-5, 4]) dab('#a8763a', x, 23 + up * 0.7, 3, 1.6, 0, x + 30);
+                // leaves in front of it
+                for (const [x, y, a, b, c, turn] of [[-17, 16, 8, 5, '#17251f', 0.6], [-22, 24, 9, 6, '#1d3026', -0.3], [18, 25, 8, 4.5, '#17251f', -0.5], [25, 14, 6, 4, '#22382c', 0.8], [-12, 28, 5, 3, '#2b4535', 0.2], [10, 30, 6, 3, '#22382c', 0]]) dab(c, x, y, a, b, turn, x + y);
             }
-            ctx.fillStyle = '#a8f4ff';
-            ctx.beginPath();
-            ctx.ellipse(0, 3, w, h, 0, PI, 0);
-            ctx.quadraticCurveTo(0, 10, -w, 3);
-            ctx.fill();
-            oval('#e6fdff', -w * 0.36, -h * 0.42, 5, 3, -0.5);
-            oval('#ff9ad8', w * 0.3, -h * 0.25, 3, 2.2);
-            oval('#ff9ad8', -w * 0.02, -h * 0.2, 2.4, 1.8);
-        }],
-        orsa: [1262, 44, () => {
-            const t = since('orsa', 6), k = t < 0 ? 0 : Math.min(1, t * 2, (6 - t));
-            ctx.translate(-59, -18);
-            ctx.globalAlpha = night * (0.16 + 0.84 * k);
-            ctx.strokeStyle = '#cfe2ff';
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
-            bear.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-            ctx.lineTo(...bear[3]);
-            ctx.stroke();
-            bear.forEach(([x, y], i) => {
-                glowing(x, y, 13, '#ffffff', 0.5 + 0.2 * sin(T * 1.4 + i));
-                oval('#ffffff', x, y, 3.3 + k, 3.3 + k);
-            });
-        }],
-        lanterna: [1196, 662, () => {
-            const way = cos(T * 0.35) > 0 ? 1 : -1, step = Math.abs(sin(T * 6)) * 2;
-            ctx.translate(sin(T * 0.35) * 40, hop('lanterna', 20) - step);
-            ctx.scale(-way, 1);     // in the drawing it looks to the left
-            glowing(-30, 0, 62, '#ffc65a', 0.75);
-            if (people.complete && people.naturalWidth) ctx.drawImage(people, 765, 429, 142, 84, -24, -14, 54, 32);
-            ctx.strokeStyle = '#8a5a34';
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.moveTo(-10, 8); ctx.lineTo(-31, -13); ctx.lineTo(-31, -6);
-            ctx.stroke();
-            shape('#ffe08a', -35, -6, -27, -6, -26, 5, -36, 5);
-            shape('#8a5a34', -36, -8, -26, -8, -27, -5, -35, -5);
-        }]
+        },
+        fantasma: {
+            at: () => { const g = ghost(); return [128 + sin(T * 0.4) * 26, 448 + sin(T * 0.9) * 7 - g * 30]; },
+            size: 50, lamp: () => [70, 0.5 * (1 - ghost()), 0.62, 0.75, 1],
+            alpha: () => 0.8 * (1 - ghost()),
+            draw() {
+                const drift = i => sin(T * 1.6 - i * 0.9) * i * 0.9;
+                // its tail is a wisp of the same smoke that follows the witch
+                for (let i = 0; i < 8; i++) dab(i % 2 ? '#8d9bd0' : '#a7b3df', drift(i) + (i % 3 - 1) * 5, 12 + i * 3.6, 12 - i * 1.25, 5 - i * 0.35, 0.2, i + 1, 0.8 - i * 0.09);
+                patch('#b9c3e6', [[-15, 16], [-16, 2], [-15, -9], [-9, -18], [0, -21], [9, -18], [15, -9], [16, 3], [14, 17], [6, 13], [-2, 18], [-9, 13]], 2, 2.4);
+                patch('#d5dbf0', [[-11, 4], [-11, -8], [-5, -16], [1, -17], [-4, -8], [-6, 6]], 3, 2.2);
+                for (const [x, y, a, b] of [[9, 5, 3, 4], [11, -6, 2, 3], [3, 11, 3.4, 2]]) dab('#93a0d2', x, y, a, b, 0.3, x);
+                stroke('#b9c3e6', [[-14, -1], [-21, 3 + sin(T * 2) * 3]], 5, 4);
+                stroke('#a7b3df', [[14, 0], [21, 1 - sin(T * 2) * 3]], 5, 5);
+                dab('#262d4c', -4.5, -6, 2.4, 3.5, 0.1, 6);
+                dab('#262d4c', 5, -6.5, 2.4, 3.7, -0.1, 7);
+                dab('#262d4c', 0.5, 2.5, 2.4, 2.8 + Math.max(0, sin(T * 1.1)) * 1.6, 0, 8);
+            }
+        },
+        medusa: {
+            at: () => [172 + sin(T * 0.3) * 14, 1985 + sin(T * 0.8) * 9 + hop('medusa', 26)], size: 70, alpha: () => 0.86,
+            lamp: () => [120, 0.95 + sin(T * 1.6) * 0.15, 0.25, 0.85, 1],
+            draw() {
+                const p = sin(T * 1.6), w = 24 - p * 3, h = 20 + p * 3;
+                for (let i = 0; i < 7; i++) {
+                    const x = (i - 3) * 6.2, line = Array.from({ length: 8 }, (_, j) => [x + sin(T * 2 - j * 0.8 + i) * j * 0.9, 2 + j * (5 + (i % 2) * 1.8)]);
+                    stroke(i % 2 ? '#5cb6cf' : '#a76fae', line, i % 2 ? 2 : 3.2, i + 1, 0.85);
+                }
+                const bell = Array.from({ length: 15 }, (_, i) => { const a = PI + i / 14 * PI; return [cos(a) * w, 4 + sin(a) * h]; });
+                patch('#4c9fc0', [...bell, [w * 0.6, 8], [w * 0.2, 5], [-w * 0.2, 9], [-w * 0.6, 6]], 2, 2.2);
+                patch('#7cc6d8', bell.map(([x, y]) => [x * 0.72 - 3, y * 0.78 - 1]), 3, 2.4, 0.9);
+                for (const [x, y, a, b, c] of [[-9, -8, 5, 2.8, '#c9e9ec'], [8, -5, 3.2, 2.4, '#a76fae'], [0, -2, 2.6, 2, '#a76fae'], [14, 2, 2.4, 1.8, '#a76fae'], [-14, 1, 2.4, 1.8, '#a76fae']]) dab(c, x, y, a, b, -0.4, x);
+                // the water above it
+                hoop('#3f7bb8', 4, -26, 26, 6, 2, 5, 0.55);
+                stroke('#7fb0dc', [[-24, 30], [-10, 27], [4, 29]], 2.6, 6, 0.4);
+            }
+        },
+        orsa: {
+            at: () => [1262, 44], size: 90,
+            draw() {
+                const t = since('orsa', 6), k = t < 0 ? 0 : Math.min(1, t * 2, (6 - t));
+                ctx.translate(-59, -18);
+                // short strokes of chalk from star to star
+                [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 3]].forEach(([a, b], i) => {
+                    const p = f => [mix(bear[a][0], bear[b][0], f), mix(bear[a][1], bear[b][1], f)];
+                    for (const f of [0.25, 0.5, 0.75]) stroke('#8f9fd8', [p(f - 0.07), p(f + 0.07)], 1.7, i + f, 0.3 + 0.7 * k);
+                });
+                bear.forEach(([x, y], i) => {
+                    const r = (3.4 + rnd(i) * 1.4 + k) * (0.92 + 0.08 * sin(T * 1.4 + i));
+                    dab('#6f80c6', x, y, r * 2.1, r * 1.9, i, i + 1, 0.35);
+                    dab('#e4e6f2', x, y, r, r * 0.85, i, i + 2);
+                    // the brush pulled away in four directions
+                    stroke('#c3caec', [[x - r * 1.9, y], [x + r * 1.9, y]], 1.2, i + 3, 0.7);
+                    stroke('#c3caec', [[x, y - r * 1.9], [x, y + r * 1.9]], 1.2, i + 4, 0.7);
+                });
+            }
+        },
+        lanterna: {
+            at: () => [1196 + sin(T * 0.35) * 40, 662 + hop('lanterna', 20) - Math.abs(sin(T * 6)) * 2], size: 48,
+            lamp: () => [70, 0.75 + sin(T * 7) * 0.05, 1, 0.68, 0.28],
+            draw() {
+                if (cos(T * 0.35) > 0) ctx.scale(-1, 1);        // in the drawing it looks to the left
+                const m = mouse();
+                dab('#0d1320', 4, 18, 24, 4, 0, 1, 0.55);
+                if (m) ctx.drawImage(m, -24, -14, 54, 32);
+                stroke('#5a3d2c', [[-9, 8], [-20, -4], [-31, -14], [-31, -6]], 2.4, 2);
+                patch('#e6bd62', [[-35, -6], [-27, -6], [-26, 5], [-36, 5]], 3, 1.6);
+                dab('#f8e6ae', -31, 0, 2.4, 3.2, 0, 4);
+                stroke('#5a3d2c', [[-36, -7], [-26, -7]], 2.2, 5);
+                stroke('#5a3d2c', [[-36, 6], [-26, 6]], 1.8, 6);
+            }
+        }
     };
+    function ghost() {      // how much of it has gone through the wall
+        const t = since('fantasma', 4);
+        return t < 0 ? 0 : t < 0.8 ? soft(t / 0.8) : t < 2.4 ? 1 : 1 - soft((t - 2.4) / 1.2);
+    }
     function drawFind(id) {
-        const [x, y, draw] = nightFinds[id];
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.globalAlpha = night;
-        draw();
-        ctx.restore();
+        const f = finds[id];
+        painted(...f.at(), f.size, id, f.draw, f.alpha ? f.alpha() : 1);
     }
     // One of them on its own, for the notebook: `picture` is the drawing, `s` the side of the crop
     function portrait(id, at, s, picture, side) {
@@ -1102,6 +1186,14 @@ const Scena = (() => {
         ctx.translate(-x, -y);
         night = 1;
         T = 1;
+        const find = finds[id];
+        if (find.lamp) {
+            const [u, v] = find.at(), [r, power, ...tone] = find.lamp(), g = ctx.createRadialGradient(u, v, 0, u, v, r), rgb = tone.map(c => Math.round(c * 255)).join();
+            g.addColorStop(0, `rgba(${rgb}, ${Math.min(0.4, power * 0.35)})`);
+            g.addColorStop(1, `rgba(${rgb}, 0)`);
+            ctx.fillStyle = g;
+            ctx.fillRect(x, y, s, s);
+        }
         try { drawFind(id); } finally { [ctx, night, T] = was; }
         return c;
     }

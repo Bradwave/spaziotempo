@@ -646,23 +646,12 @@ input[type="range"]::-moz-range-thumb {
     line-height: 2.3;
 }
 
-.fraz {
-    display: inline-flex;
-    flex-direction: column;
-    vertical-align: middle;
-    text-align: center;
-    line-height: 1.25;
-    font-size: 0.86em;
+math {
+    font-size: 1.12em;
 }
 
-.fraz > :first-child {
-    border-bottom: 1px solid;
-    padding: 0 0.2em;
-}
-
-.radice {
-    border-top: 1px solid;
-    padding: 0 0.1em;
+.formula math {
+    math-style: normal;
 }
 
 .passi {
@@ -722,7 +711,14 @@ input[type="range"]::-moz-range-thumb {
     text-align: left;
 }
 
-.btn:hover {
+.btn:disabled {
+    border-color: var(--border);
+    background: none;
+    color: var(--thumb);
+    cursor: default;
+}
+
+.btn:not(:disabled):hover {
     border-color: var(--ink);
     color: var(--ink);
 }
@@ -751,13 +747,13 @@ input[type="range"]::-moz-range-thumb {
     box-shadow: none;
 }
 
-.btn.pieno {
+.btn.pieno:not(:disabled) {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
 }
 
-.btn.pieno:hover {
+.btn.pieno:not(:disabled):hover {
     border-color: var(--ink);
     background: var(--ink);
     color: var(--bg);
@@ -795,6 +791,93 @@ input[type="range"]::-moz-range-thumb {
 .esito.bene {
     color: var(--good);
     font-weight: 600;
+}
+
+#risposta textarea {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--bg);
+    font: 400 0.95rem/1.45 "Space Grotesk", sans-serif;
+    color: var(--ink);
+    resize: vertical;
+}
+
+#risposta textarea:focus {
+    border-color: var(--ink);
+    outline: none;
+}
+
+.scelte + .btn,
+.ordine + .btn {
+    margin-bottom: 0.6rem;
+}
+
+/* who saw what, and in which place */
+.ordine {
+    display: grid;
+    grid-template-columns: minmax(6.2rem, 1fr) repeat(3, auto);
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.45rem;
+}
+
+.ordine b {
+    display: inline-block;
+    min-width: 0.6rem;
+    color: var(--accent);
+}
+
+/* What is under lock and key */
+.chiave {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--muted);
+}
+
+.chiave .ic,
+.corpo h3 .chiave .ic {
+    flex: none;
+    margin: 0;
+    width: 0.95rem;
+    height: 0.95rem;
+}
+
+.codice {
+    margin: 0.6rem 0;
+}
+
+.codice input {
+    width: 7rem;
+    -webkit-text-security: disc;
+}
+
+.codice input:placeholder-shown {
+    -webkit-text-security: none;
+}
+
+.codice span {
+    font-size: 0.9rem;
+    color: var(--muted);
+}
+
+#soluzione {
+    margin-top: 1rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+}
+
+#soluzione .tavola {
+    display: block;
+    width: 100%;
+}
+
+#soluzione text {
+    font: 400 11px var(--mono);
+    fill: var(--muted);
 }
 
 /* ---- Something to try ---- */
@@ -842,18 +925,21 @@ input[type="range"]::-moz-range-thumb {
     color: var(--muted);
 }
 
+.gioco .barra .btn:not(:disabled) {
+    color: var(--text);
+}
+
 .gioco .barra .btn {
     min-height: 1.95rem;
     padding: 0.2rem 0.65rem;
     font: 400 0.8rem var(--mono);
-    color: var(--text);
 }
 
-.gioco .barra .btn.pieno {
+.gioco .barra .btn.pieno:not(:disabled) {
     color: var(--on-accent);
 }
 
-.gioco .barra .btn.pieno:hover {
+.gioco .barra .btn.pieno:not(:disabled):hover {
     color: var(--bg);
 }
 
@@ -893,6 +979,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .gioco .barra input[type="text"] {
+    background: var(--bg);
+    color: var(--ink);
     width: 6.6rem;
     height: 1.95rem;
     padding: 0 0.5rem;
@@ -918,7 +1006,9 @@ input[type="range"]::-moz-range-thumb {
 
 .piede {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 0.45rem;
     margin-top: 1rem;
 }
 
@@ -946,8 +1036,61 @@ input[type="range"]::-moz-range-thumb {
     color: var(--muted);
 }
 
-.gioco h3 {
-    display: block;
+.gioco h3 .chiave {
+    margin: -0.25rem -0.4rem -0.25rem auto;
+    padding: 0.2rem 0.4rem;
+    border: 1px solid transparent;
+    background: none;
+    font: 400 0.8rem var(--mono);
+}
+
+.gioco h3 .chiave:hover,
+.gioco h3 .chiave[aria-expanded="true"] {
+    color: var(--ink);
+}
+
+.gioco h3 .chiave[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.gioco > .codice {
+    padding: 0 0.85rem;
+}
+
+/* The sheet of paper that moves, and its buttons */
+.con-lente {
+    position: relative;
+    border: solid var(--border);
+    border-width: 1px 0;
+}
+
+.con-lente .tavola {
+    cursor: grab;
+}
+
+.lente {
+    position: absolute;
+    right: 0.4rem;
+    bottom: 0.4rem;
+    display: grid;
+    border: 1px solid var(--border);
+    background: var(--bg);
+}
+
+.cifre {
+    display: flex;
+    gap: 0.6rem;
+}
+
+.cifre span {
+    display: grid;
+    text-align: center;
+}
+
+.cifre b {
+    font-weight: 400;
+    color: var(--muted);
 }
 
 .elenco {
@@ -987,6 +1130,18 @@ input[type="range"]::-moz-range-thumb {
 .elenco .risolto .numero {
     background: var(--sign);
     color: #fff;
+}
+
+.elenco .data {
+    grid-column: 2 / -1;
+    margin: -0.55rem 0 0.1rem;
+    font: 400 0.78rem/1.4 var(--mono);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.elenco .data.bene {
+    color: var(--good);
 }
 
 .elenco small {

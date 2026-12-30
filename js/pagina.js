@@ -7,13 +7,51 @@
 
     /* ---- What is remembered ---- */
 
-    const KEY = 'spaziotempo-progress-v1', KEY_FOUND = 'spaziotempo-trovati-v1';
+    const KEY = 'spaziotempo-progress-v1', KEY_FOUND = 'spaziotempo-trovati-v1', KEY_GIVEN = 'spaziotempo-risposte-v1';
     const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
     const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
     const old = read(KEY, {});
     const list = v => Array.isArray(v) ? v : [];
     const visited = new Set(list(old.visited)), solved = new Set(list(old.solved)), found = new Set(list(read(KEY_FOUND, [])));
+    // The answers given: { problem: { testo, ok, volte } }
+    const given = Object.assign(Object.create(null), read(KEY_GIVEN, {}));
+    const hand = (id, testo, ok) => { given[id] = { testo, ok, volte: ((given[id] || {}).volte || 0) + (ok === undefined ? 0 : 1) }; write(KEY_GIVEN, given); };
     const save = () => { write(KEY, { visited: [...visited], solved: [...solved] }); write(KEY_FOUND, [...found]); };
+
+    /* ---- The codes of the teacher ---- */
+
+    const KEY_OPEN = 'spaziotempo-aperti';      // forgotten when the page is closed
+    const unlocked = { aiuti: [], soluzioni: [] };
+    try { Object.assign(unlocked, JSON.parse(sessionStorage.getItem(KEY_OPEN))); } catch (e) { }
+    const isOpen = (what, id) => unlocked[what].includes('*') || unlocked[what].includes(id);
+    const keep = () => { try { sessionStorage.setItem(KEY_OPEN, JSON.stringify(unlocked)); } catch (e) { } };
+    // The code opens `what` it is for; the one of the solutions opens everything. `id` is a problem, or '*' for all
+    function unlock(code, id) {
+        const c = code.trim().toLowerCase(), all = c === CODICI.soluzioni, some = all || c === CODICI.aiuti;
+        if (some) unlocked.aiuti.push(id);
+        if (all) unlocked.soluzioni.push(id);
+        if (some) keep();
+        return { aiuti: some, soluzioni: all };
+    }
+    // A small field for the code, after `place`. then(what it opened) returns false if it was not the right one
+    function askCode(button, place, id, then) {
+        const old = sheet.querySelector('.codice');
+        if (old) old.remove();
+        sheet.querySelectorAll('[data-lucchetto]').forEach(b => b.setAttribute('aria-expanded', false));
+        if (old && old.from === button) return;
+        const form = document.createElement('form');
+        form.className = 'codice campo';
+        form.from = button;
+        form.innerHTML = '<input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="codice" aria-label="Codice"><button class="btn">Apri</button><span role="status"></span>';
+        button.setAttribute('aria-expanded', true);
+        form.addEventListener('submit', e => {
+            e.preventDefault();
+            const input = form.querySelector('input'), got = unlock(input.value, id);
+            if (then(got) === false) { form.querySelector('span').textContent = got.aiuti ? 'Questo apre solo gli aiuti.' : 'Non è questo.'; input.select(); }
+        });
+        place.after(form);
+        form.querySelector('input').focus();
+    }
 
     let open = null;    // problem id, 'taccuino' or null
     let stopToy = null, clue = null;
@@ -91,10 +129,12 @@
         save();
         sheet.innerHTML = head(p.titolo, i + 1, true) + `<div class="corpo">${p.testo}<div class="domanda">${p.domanda}</div>
             <div id="risposta"></div>${p.gioco ? '<section class="gioco" id="gioco"></section>' : ''}
-            <div class="piede"><button type="button" class="btn" id="b-risolto"></button></div></div>`;
+            <div class="piede"><button type="button" class="btn" id="b-risolto"></button><button type="button" class="btn chiave" id="b-soluzione" data-lucchetto></button></div>
+            <section id="soluzione" hidden></section></div>`;
         cover();
         answers(p, $('risposta'));
-        if (p.gioco) stopToy = GIOCHI[p.gioco]($('gioco'), () => solve(p)) || null;
+        if (p.gioco) play(p, isOpen('aiuti', id));
+        solution(p);
         $('b-risolto').addEventListener('click', () => {
             if (solved.has(id)) { solved.delete(id); save(); refresh(); } else solve(p);
         });
@@ -105,6 +145,55 @@
         if (p.tocco) setTimeout(() => open === id && Scena.start(p.tocco), Scena.calm ? 0 : 1200);
         sheet.querySelector('h2').focus({ preventScroll: true });
         history.replaceState(null, '', '#' + id);
+    }
+
+    // Something to try. With `help` it shows more; the button to get there asks for the code the first time
+    function play(p, help) {
+        if (stopToy) stopToy();
+        const box = $('gioco');
+        stopToy = GIOCHI[p.gioco](box, (ok, what) => { if (!solved.has(p.id) || !ok) hand(p.id, what, ok); if (ok) solve(p); }, help) || null;
+        if (p.aiuto) helpButton(p, help);
+    }
+    function helpButton(p, help) {
+        const box = $('gioco'), title = box.querySelector('h3'), before = title.querySelector('button'), b = document.createElement('button');
+        if (before) before.remove();
+        b.type = 'button';
+        b.className = 'chiave';
+        b.dataset.lucchetto = '';
+        const free = isOpen('aiuti', p.id);
+        b.innerHTML = icon(free ? 'aperto' : 'lucchetto') + 'Aiuto';
+        b.title = free ? 'Mostra di più, o torna alla versione semplice' : 'Serve il codice di chi insegna';
+        if (free) b.setAttribute('aria-pressed', help);
+        b.addEventListener('click', () => {
+            if (isOpen('aiuti', p.id)) return play(p, !help);
+            askCode(b, title, p.id, got => got.aiuti && (play(p, true), solution(p), true));
+        });
+        title.append(b);
+    }
+
+    function solution(p) {
+        const b = $('b-soluzione'), box = $('soluzione'), free = isOpen('soluzioni', p.id);
+        const label = () => { b.innerHTML = icon(free ? 'aperto' : 'lucchetto') + (free && !box.hidden ? 'Nascondi soluzione' : 'Soluzione'); };
+        const show = on => {
+            box.hidden = !on;
+            if (on && !box.firstChild) {
+                box.innerHTML = '<h3>Soluzione</h3>' + SOLUZIONI[p.id];
+                const picture = GIOCHI.disegni[p.id];
+                if (picture) box.append(picture());
+            }
+            label();
+        };
+        b.onclick = () => {
+            if (free) { show(box.hidden); if (!box.hidden) box.scrollIntoView({ block: 'nearest' }); return; }
+            askCode(b, b.parentNode, p.id, got => {
+                if (got.aiuti && p.aiuto) helpButton(p, false);     // what is being tried stays as it is
+                if (!got.soluzioni) return false;
+                sheet.querySelector('.codice').remove();
+                solution(p);
+                b.click();
+            });
+        };
+        label();
     }
 
     function solve(p) {
@@ -125,67 +214,100 @@
     }
 
     function answers(p, box) {
-        const done = solved.has(p.id);
-        const result = document.createElement('p');
+        const was = given[p.id], result = document.createElement('p');
         result.className = 'esito';
         const tell = (text, good) => { result.textContent = text; result.classList.toggle('bene', !!good); };
+        // Hands in an answer: what was written, whether it is right, what to say if it is not
+        const check = (text, ok, hint) => {
+            hand(p.id, text, ok);
+            tell(ok ? 'Esatto!' : hint || 'Non ancora. Riprova.', ok);
+            if (ok) solve(p);
+        };
+        const button = () => {
+            const b = document.createElement('button');
+            b.className = 'btn pieno';
+            b.textContent = 'Controlla';
+            return b;
+        };
         if (p.scelte) {
-            const grid = document.createElement('div');
+            const grid = document.createElement('div'), go = button(), picked = new Set(), letter = i => 'ABCDE'[i];
             grid.className = 'scelte';
-            const picked = new Set();
             const buttons = p.scelte.map(([text, ok], i) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'btn' + (done && ok ? ' giusta' : '');
-                b.innerHTML = `<b>${'ABCDE'[i]}</b>${text}`;
+                b.className = 'btn' + (solved.has(p.id) && was && was.ok && ok ? ' giusta' : '');
+                b.innerHTML = `<b>${letter(i)}</b>${text}`;
                 b.addEventListener('click', () => {
-                    if (p.piu) {
-                        picked.has(i) ? picked.delete(i) : picked.add(i);
-                        b.setAttribute('aria-pressed', picked.has(i));
-                        tell('');
-                    } else if (ok) {
-                        b.classList.add('giusta');
-                        tell('Esatto!', true);
-                        solve(p);
-                    } else {
-                        b.classList.add('sbagliata');
-                        tell('Non è questa. Riprova.');
-                    }
+                    if (!p.piu && !picked.has(i)) picked.clear();
+                    picked.has(i) ? picked.delete(i) : picked.add(i);
+                    paint();
+                    tell('');
                 });
                 grid.append(b);
                 return b;
             });
-            box.append(grid);
-            if (p.piu) {
-                const check = document.createElement('button');
-                check.type = 'button';
-                check.className = 'btn pieno';
-                check.textContent = 'Controlla';
-                check.addEventListener('click', () => {
-                    if (!picked.size) return tell('Scegli almeno un animale.');
-                    if (p.scelte.every(([, ok], i) => !!ok === picked.has(i))) {
-                        buttons.forEach((b, i) => { b.removeAttribute('aria-pressed'); b.classList.toggle('giusta', picked.has(i)); });
-                        tell('Esatto!', true);
-                        solve(p);
-                    } else tell('Non ancora. Quanto si alza la fascia?');
-                });
-                box.append(check);
-            }
-            box.append(result);
+            const paint = () => { buttons.forEach((b, i) => { b.classList.remove('giusta'); b.setAttribute('aria-pressed', picked.has(i)); }); go.disabled = !picked.size; };
+            go.type = 'button';
+            go.disabled = true;
+            go.addEventListener('click', () => {
+                const ok = p.scelte.every(([, right], i) => !!right === picked.has(i));
+                if (ok) buttons.forEach((b, i) => { b.removeAttribute('aria-pressed'); b.classList.toggle('giusta', picked.has(i)); });
+                else if (!p.piu) buttons[[...picked][0]].classList.add('sbagliata');
+                check([...picked].sort().map(letter).join(', '), ok, p.piu ? 'Non ancora. Quanto si alza la fascia?' : 'Non è questa.');
+            });
+            box.append(grid, go, result);
         } else if (p.campo) {
             const form = document.createElement('form');
             form.className = 'campo';
-            form.innerHTML = `<input type="text" ${p.campo.parola ? '' : 'inputmode="decimal"'} autocomplete="off" autocapitalize="off" aria-label="La tua risposta">${p.campo.unita || ''}<button class="btn pieno">Controlla</button>`;
+            form.innerHTML = `<input type="text" ${p.campo.parola ? '' : 'inputmode="decimal"'} autocomplete="off" autocapitalize="off" aria-label="La tua risposta">${p.campo.unita || ''}`;
+            const input = form.querySelector('input');
+            if (was) input.value = was.testo;
+            form.append(button());
             form.addEventListener('submit', e => {
                 e.preventDefault();
-                const raw = form.querySelector('input').value.trim();
+                const raw = input.value.trim();
                 if (!raw) return;
                 const v = p.campo.parola ? raw : number(raw);
                 if (!p.campo.parola && isNaN(v)) return tell('Scrivi un numero, per esempio 12,5.');
-                if (p.campo.ok(v)) { tell('Esatto!', true); solve(p); }
-                else tell((p.campo.vicino && p.campo.vicino(v)) || 'Non ancora. Riprova.');
+                check(raw, p.campo.ok(v), p.campo.vicino && p.campo.vicino(v));
             });
             box.append(form, result);
+        } else if (p.ordine) {
+            // tap to give each one its place: 1, 2, 3
+            const { chi, cosa } = p.ordine, places = chi.map(() => cosa.map(() => 0)), go = button();
+            chi.forEach(([name], r) => {
+                const row = document.createElement('div');
+                row.className = 'ordine';
+                row.append(name);
+                cosa.forEach((what, i) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'btn';
+                    const paint = () => { b.innerHTML = `<b>${places[r][i] || '–'}</b>${what}`; b.setAttribute('aria-label', `${name}, ${what}: ${places[r][i] || 'nessun posto'}`); };
+                    b.addEventListener('click', () => { places[r][i] = places[r][i] % cosa.length + 1; paint(); tell(''); });
+                    paint();
+                    row.append(b);
+                });
+                box.append(row);
+            });
+            tell('Tocca per dare il posto: 1, 2, 3. Chi salta insieme ha lo stesso posto.');
+            go.type = 'button';
+            go.addEventListener('click', () => {
+                if (places.flat().includes(0)) return tell('Dai un posto a ogni mucca.');
+                // 1, 3, 3 and 1, 2, 2 are the same order
+                const rank = a => a.map(v => new Set(a.filter(w => w < v)).size + 1);
+                const right = places.map((row, r) => String(rank(row)) === String(chi[r][1]));
+                check(places.map((row, r) => `${chi[r][0]}: ${row.map((v, i) => v + ' ' + cosa[i]).join(', ')}`).join(' · '), right.every(Boolean), right.some(Boolean) ? 'Una delle due è giusta.' : '');
+            });
+            box.append(go, result);
+        } else if (p.libera) {
+            const area = document.createElement('textarea');
+            area.rows = 3;
+            area.placeholder = 'La tua strategia';
+            area.setAttribute('aria-label', 'La tua risposta');
+            if (was) area.value = was.testo;
+            area.addEventListener('input', () => hand(p.id, area.value.trim()));
+            box.append(area);
         }
     }
 
@@ -215,15 +337,22 @@
         stopToy = null;
         open = 'taccuino';
         Scena.focus.on = false;
-        const some = solved.size || visited.size || found.size;
+        const some = solved.size || visited.size || found.size, teacher = unlocked.aiuti.includes('*');
+        const safe = t => t.replace(/[&<]/g, c => c === '&' ? '&amp;' : '&lt;');
+        // with the code of the solutions, what was answered to each problem
+        const answer = id => {
+            const g = given[id];
+            if (!unlocked.soluzioni.includes('*') || !g || !g.testo) return '';
+            return `<span class="data ${g.ok ? 'bene' : ''}">${safe(g.testo)}${g.ok === undefined ? '' : ` ${g.ok ? '✓' : '✗'} · ${g.volte === 1 ? '1 tentativo' : g.volte + ' tentativi'}`}</span>`;
+        };
         sheet.innerHTML = head('Taccuino') + `<div class="corpo">
             <h3>Da trovare nel disegno <span>${count(BY_DAY)}</span></h3>
             <ul class="tesori"></ul><p class="indizio"></p>
             <div class="notturni"><h3>${icon('luna')}Solo di notte <span>${count(BY_NIGHT)}</span></h3>
             <ul class="tesori"></ul><p class="indizio"></p></div>
             <h3>Problemi <span>${solved.size}/${PROBLEMI.length}</span></h3>
-            <ul class="elenco">${PROBLEMI.map((p, i) => `<li class="${solved.has(p.id) ? 'risolto' : ''}"><button type="button" data-p="${p.id}"><span class="numero">${i + 1}</span>${p.titolo}<small>${solved.has(p.id) ? 'risolto' : visited.has(p.id) ? 'letto' : ''}</small></button></li>`).join('')}</ul>
-            ${some ? '<button type="button" class="btn" id="b-zero">Ricomincia da capo</button>' : ''}</div>`;
+            <ul class="elenco">${PROBLEMI.map((p, i) => `<li class="${solved.has(p.id) ? 'risolto' : ''}"><button type="button" data-p="${p.id}"><span class="numero">${i + 1}</span>${p.titolo}<small>${solved.has(p.id) ? 'risolto' : visited.has(p.id) ? 'letto' : ''}</small>${answer(p.id)}</button></li>`).join('')}</ul>
+            <div class="piede">${some ? '<button type="button" class="btn" id="b-zero">Ricomincia da capo</button>' : ''}<button type="button" class="btn chiave" id="b-chi" data-lucchetto>${icon(teacher ? 'aperto' : 'lucchetto')}${teacher ? 'Richiudi tutto' : 'Per chi insegna'}</button></div></div>`;
         cover();
         const lists = [...sheet.querySelectorAll('.tesori')], hints = [...sheet.querySelectorAll('.indizio')];
         const usual = ['Tocca un punto interrogativo per leggere un indizio, poi cerca nel disegno e tocca ciò che trovi.', Scena.isNight ? 'Queste si vedono solo adesso, con il buio.' : 'Queste escono con il buio: accendi la notte con la luna in alto.'];
@@ -250,9 +379,13 @@
             if (t.id === clue) pick(t, b);
         });
         hints.forEach((h, i) => { if (!h.textContent) h.textContent = usual[i]; });
+        $('b-chi').addEventListener('click', e => {
+            if (teacher) { unlocked.aiuti = []; unlocked.soluzioni = []; keep(); return notebook(); }
+            askCode(e.currentTarget, e.currentTarget.parentNode, '*', got => got.aiuti && (notebook(), sheet.querySelector('.elenco').scrollIntoView({ block: 'nearest' }), true));
+        });
         const zero = $('b-zero');
         if (zero) zero.addEventListener('click', () => {
-            if (zero.dataset.sure) { visited.clear(); solved.clear(); found.clear(); clue = null; save(); notebook(); }
+            if (zero.dataset.sure) { visited.clear(); solved.clear(); found.clear(); for (const k in given) delete given[k]; write(KEY_GIVEN, given); clue = null; save(); notebook(); }
             else { zero.dataset.sure = 1; zero.textContent = 'Cancella tutto quello che hai trovato e risolto?'; }
         });
         refresh();
@@ -360,7 +493,7 @@
     addEventListener('keydown', e => {
         if (e.key === 'Escape' && open) return close();
         if (e.key === 'Escape' && framed) return frame(false);
-        if (e.target.closest('input') || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
         const c = Scena.cam, d = 160 / c.z;
         const go = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
         if (go && e.target === stage) {

@@ -1,4 +1,5 @@
-// Something to try in each problem. GIOCHI[name](box, done) builds it; done() marks the problem as solved.
+// Something to try in each problem. GIOCHI[name](box, done, help) builds it. done(ok, what) hands in what was made;
+// `help` is true once the code of the teacher has been used: only then numbers that give the answer away are shown.
 const GIOCHI = (() => {
     const RED = 'var(--accent)', BLUE = 'var(--blue)', INK = 'var(--ink)', GREY = 'var(--muted)', GREEN = 'var(--good)';
     const NS = 'http://www.w3.org/2000/svg';
@@ -76,22 +77,25 @@ const GIOCHI = (() => {
 
     /* ---- Two ants on a cube ---- */
 
-    function cubo(box) {
-        const { svg, bar, drag } = frame(box, 'Apri il cubo', 'Due facce distese una accanto all’altra. Trascina il punto in cui la formichina passa dall’una all’altra.', 400, 180, '<button type="button" class="btn">Cammina</button><span>strada: <output></output> cm</span>');
+    function cubo(box, done, help) {
+        const { svg, bar, drag } = help ? frame(box, 'Apri il cubo', 'Due facce distese una accanto all’altra. Trascina il punto in cui la formichina passa dall’una all’altra.', 400, 180, '<button type="button" class="btn">Cammina</button><span>strada: <output></output> cm</span>')
+            : frame(box, 'Scegli la strada', 'Trascina il punto in cui la formichina passa da una faccia all’altra.', 400, 190, '<button type="button" class="btn">Cammina</button>');
         const s = 108, x0 = 30, y0 = 52;
         const paint = make('g', { filter: 'url(#mano)' }, svg);
-        for (const i of [0, 1]) make('rect', { x: x0 + i * s, y: y0, width: s, height: s, class: 'faccia', fill: i ? '#7DA3A7' : '#A8D2E6', stroke: '#E4EEF3', 'stroke-width': 2.5 }, paint);
-        const flat = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3.5, 'stroke-linecap': 'round' }, svg);
+        const net = make('g', help ? {} : { display: 'none' }, svg);
+        net.append(paint.cloneNode());
+        for (const i of [0, 1]) make('rect', { x: x0 + i * s, y: y0, width: s, height: s, class: 'faccia', fill: i ? '#7DA3A7' : '#A8D2E6', stroke: '#E4EEF3', 'stroke-width': 2.5 }, net.firstChild);
+        const flat = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3.5, 'stroke-linecap': 'round' }, net);
         // the same path on the closed cube
-        const Q = (x, y, z) => [277 + x * 6.4 + z * 3.9, 162 - y * 6.4 - z * 3.4];
+        const m = help ? 1 : 1.42, O = help ? [277, 162] : [127, 178], Q = (x, y, z) => [O[0] + (x * 6.4 + z * 3.9) * m, O[1] - (y * 6.4 + z * 3.4) * m];
         const face = (p, fill) => make('path', { d: 'M' + p.map(v => Q(...v).map(n => n.toFixed(1)).join(' ')).join('L') + 'z', class: 'faccia', fill, stroke: '#E4EEF3', 'stroke-width': 2 }, paint);
         face([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], '#A8D2E6');
         face([[10, 0, 0], [10, 0, 10], [10, 10, 10], [10, 10, 0]], '#7DA3A7');
         face([[0, 10, 0], [10, 10, 0], [10, 10, 10], [0, 10, 10]], '#D9E0E7');
         const solid = make('path', { fill: 'none', stroke: RED, 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
-        stand(actor(svg, 'formica1', 34, { kind: 'scura' }), x0 + 2 * s + 9, y0 + 9);
-        stand(actor(svg, 'formica1', 24, { kind: 'scura' }), Q(10, 10, 10)[0] + 7, Q(10, 10, 10)[1] + 7);
-        const ants = [actor(svg, 'formica0', 32, { kind: 'scura' }), actor(svg, 'formica0', 22, { kind: 'scura' })];
+        stand(actor(net, 'formica1', 34, { kind: 'scura' }), x0 + 2 * s + 9, y0 + 9);
+        stand(actor(svg, 'formica1', 24 * m, { kind: 'scura' }), Q(10, 10, 10)[0] + 7, Q(10, 10, 10)[1] + 7);
+        const ants = [actor(net, 'formica0', 32, { kind: 'scura' }), actor(svg, 'formica0', 22 * m, { kind: 'scura' })];
         const h = handle(svg, x0 + s, 0);
         const out = bar.querySelector('output');
         let v = 0;
@@ -106,24 +110,24 @@ const GIOCHI = (() => {
         const c = clock(dt => { k = Math.min(1, k + dt * 5 / (Math.hypot(10, v) + Math.hypot(10, 10 - v))); place(k); if (k === 1) return false; });
         bar.querySelector('.btn').addEventListener('click', () => { k = 0; c.play(); });
         const go = y => {
-            v = clamp((y0 + s - y) / s * 10, 0, 10);
+            v = clamp(help ? (y0 + s - y) / s * 10 : (Q(10, 0, 0)[1] - y) / 6.4 / m, 0, 10);
             c.stop();
             place(0);
-            set(h, { transform: `translate(${x0 + s} ${y0 + s - v / 10 * s})` });
+            set(h, { transform: `translate(${help ? [x0 + s, y0 + s - v / 10 * s] : Q(10, v, 0)})` });
             set(flat, { d: `M${x0} ${y0 + s}L${x0 + s} ${y0 + s - v / 10 * s}L${x0 + 2 * s} ${y0}` });
             set(solid, { d: 'M' + [Q(0, 0, 0), Q(10, v, 0), Q(10, 10, 10)].map(p => p.join(' ')).join('L') });
-            out.textContent = num(Math.hypot(10, v) + Math.hypot(10, 10 - v));
+            if (out) out.textContent = num(Math.hypot(10, v) + Math.hypot(10, 10 - v));
         };
         drag(h, (x, y) => go(y));
-        go(y0 + 12);
+        go(help ? y0 + 12 : Q(10, 8, 0)[1]);
         return c.stop;
     }
 
     /* ---- The lifeguard ---- */
 
-    function soccorso(box) {
+    function soccorso(box, done, help) {
         const { svg, q, drag } = frame(box, 'Scegli dove tuffarti', 'Trascina il punto sulla riva, poi fai partire Nando.', 400, 306,
-            '<button type="button" class="btn">Via!</button><span>corsa <output id="g1"></output> + nuoto <output id="g2"></output> = <output id="g3"></output> s</span>');
+            '<button type="button" class="btn">Via!</button>' + (help ? '<span>corsa <output id="g1"></output> + nuoto <output id="g2"></output> = <output id="g3"></output> s</span>' : ''));
         const X = x => 70.7 + x * 2.06, Y = y => 160 - y * 1.7, seat = [268.4, 237.4];
         stage(svg, 'riva', 400, 306.3);
         for (let x = 0; x <= 100; x += 20) { make('path', { d: `M${X(x)} 156v8`, stroke: INK, 'stroke-width': 1.8 }, svg); if (x) make('text', { x: X(x), y: 178, 'text-anchor': 'middle', class: 'scuro' }, svg).textContent = x; }
@@ -147,6 +151,7 @@ const GIOCHI = (() => {
             set(h, { transform: `translate(${X(x)} 160)` });
             set(run, { d: `M${X(100)} ${Y(-40)}L${X(x)} 160` });
             set(swim, { d: `M${X(x)} 160L${X(0)} ${Y(40)}` });
+            if (!help) return;
             q('#g1').textContent = num(a);
             q('#g2').textContent = num(b);
             q('#g3').textContent = num(a + b);
@@ -162,8 +167,8 @@ const GIOCHI = (() => {
 
     /* ---- The hats ---- */
 
-    function cappelli(box) {
-        const { svg, bar } = frame(box, 'Gioca con loro', 'Le altre quattro persone seguono tutte la stessa strategia, quella giusta. Tu vedi i loro cappelli, non il tuo.', 400, 150, '<button type="button" class="btn" id="si">Passo avanti</button><button type="button" class="btn" id="no">Resto fermo</button><button type="button" class="btn" id="re" hidden>Ancora</button><span role="status"></span>');
+    // Five people in the square. `paint` puts on their hats: true is red; your own shows only at the end
+    function crowd(svg) {
         make('path', { d: 'M6 46Q100 38 200 43T394 41L396 143Q300 148 200 144T5 145z', fill: 'var(--sabbia)', filter: 'url(#mano)' }, svg);
         for (const [x, y] of [[82, 60], [161, 132], [243, 57], [325, 135], [372, 62]]) make('ellipse', { cx: x, cy: y, rx: 9, ry: 3.4, fill: 'none', stroke: 'var(--sabbia-2)', 'stroke-width': 2.4 }, svg);
         // you are seen from behind: you do not know your own hat
@@ -177,24 +182,74 @@ const GIOCHI = (() => {
         });
         const you = make('text', { x: 40, y: 20, 'text-anchor': 'middle' }, svg);
         you.textContent = 'tu';
+        const place = () => folk.forEach((g, i) => set(g, { transform: `translate(${40 + i * 80} ${g.on ? 138 : 118})` }));
+        // in the drawing the hats are red, blue, blue, red: the other colour goes over them
+        const paint = (hats, open) => folk.forEach((g, i) => i ? set(g.hats[0], { opacity: hats[i] === [0, 1, 0, 0, 1][i] > 0 ? 0 : 1 }) : g.hats.forEach((h, k) => set(h, { opacity: k === (open ? +hats[0] : 2) ? 1 : 0 })));
+        return { folk, place, paint };
+    }
+
+    // Without help: everybody moves as you say, to try any strategy
+    function piazza(box) {
+        const { svg, bar } = frame(box, 'Mettila alla prova', 'Tocca chi deve fare un passo avanti, poi fischia.', 400, 150,
+            '<button type="button" class="btn" id="via">Fischio</button><button type="button" class="btn" id="re">Altri cappelli</button><button type="button" class="btn" id="occhi"></button><span role="status"></span>');
+        const { folk, place, paint } = crowd(svg), say = bar.querySelector('span'), whistle = bar.querySelector('#via'), eyes = bar.querySelector('#occhi');
+        const signs = folk.map(g => {
+            const s = make('g', { transform: 'translate(0 -72)' }, g);
+            make('rect', { x: -15, y: -11, width: 30, height: 30, fill: 'var(--bg)', stroke: INK, 'stroke-width': 1.5 }, s);
+            make('text', { y: 9, 'text-anchor': 'middle', style: 'font-size:16px;font-weight:700;fill:var(--ink)' }, s).textContent = '?';
+            return s;
+        });
+        let hats, n, who = -1, over;
+        const show = () => {
+            paint(hats, true);
+            place();
+            signs.forEach((s, i) => set(s, { display: i === who ? '' : 'none' }));
+            eyes.textContent = who < 0 ? 'Vista: dall’alto' : `Vista: persona ${who + 1}`;
+            whistle.disabled = over;
+        };
+        const start = () => {
+            do hats = folk.map(() => Math.random() < 0.5); while (!hats.some(Boolean) || hats.every(Boolean));
+            n = 1;
+            over = false;
+            folk.forEach(g => { g.on = false; });
+            say.className = '';
+            say.textContent = 'Fischio 1.';
+            show();
+        };
+        const end = (text, good) => { over = true; who = -1; say.textContent = text; say.className = good ? 'bene' : ''; show(); };
+        folk.forEach((g, i) => { g.style.cursor = 'pointer'; g.addEventListener('click', () => { if (!over) { g.on = !g.on; show(); } }); });
+        whistle.addEventListener('click', () => {
+            if (folk.some((g, i) => g.on && !hats[i])) return end('È avanzato un cappello blu: avete perso.');
+            if (folk.every((g, i) => g.on === hats[i])) return end(`Avete vinto al fischio ${n}!`, true);
+            if (n === 4) return end('Sono passati 2 minuti.');
+            n++;
+            say.textContent = `C’è ancora un cappello rosso fermo. Fischio ${n}.`;
+            show();
+        });
+        bar.querySelector('#re').addEventListener('click', start);
+        eyes.addEventListener('click', () => { who = who === folk.length - 1 ? -1 : who + 1; if (!over) show(); });
+        start();
+    }
+
+    function cappelli(box, done, help) {
+        if (!help) return piazza(box);
+        const { svg, bar } = frame(box, 'Gioca con loro', 'Le altre quattro persone seguono tutte la stessa strategia, quella giusta. Tu vedi i loro cappelli, non il tuo.', 400, 150, '<button type="button" class="btn" id="si">Passo avanti</button><button type="button" class="btn" id="no">Resto fermo</button><button type="button" class="btn" id="re" hidden>Ancora</button><span role="status"></span>');
+        const { folk, place, paint } = crowd(svg);
         const say = bar.querySelector('span'), yes = bar.querySelector('#si'), no = bar.querySelector('#no'), again = bar.querySelector('#re');
         let hats, n;
         const total = () => hats.filter(Boolean).length;
-        const place = () => folk.forEach((g, i) => set(g, { transform: `translate(${40 + i * 80} ${g.on ? 138 : 118})` }));
-        // in the drawing the hats are red, blue, blue, red: the other colour goes over them
-        const paint = open => folk.forEach((g, i) => i ? set(g.hats[0], { opacity: hats[i] === [0, 1, 0, 0, 1][i] > 0 ? 0 : 1 }) : g.hats.forEach((h, k) => set(h, { opacity: k === (open ? +hats[0] : 2) ? 1 : 0 })));
         function start() {
             do hats = folk.map(() => Math.random() < 0.5); while (total() < 1 || total() > 4);
             n = 1;
             folk.forEach(g => { g.on = false; });
-            paint();
+            paint(hats);
             place();
             yes.hidden = no.hidden = false;
             again.hidden = true;
             say.textContent = 'Primo fischio.';
         }
         function end(text, good) {
-            paint(true);
+            paint(hats, true);
             place();
             yes.hidden = no.hidden = true;
             again.hidden = false;
@@ -231,8 +286,9 @@ const GIOCHI = (() => {
         each((x, y) => { const k = y * 8 + x; if (k !== 9 && !near.has(k) && [...near].some(m => go(x - m % 8, y - Math.floor(m / 8)))) far.add(k); });
         return far;
     }
-    function scacchi(box, done) {
-        const { svg, at, bar } = frame(box, 'Colora le caselle', 'Tocca o trascina per colorare; tocca di nuovo per cancellare.', 400, 400,
+    const colour = (on, n) => on ? (n % 2 ? '#F26B4C' : '#DB4A30') : n % 2 ? '#EFDCA4' : '#BF9560';
+    function scacchi(box, done, help) {
+        const { svg, at, bar } = frame(box, 'Colora le caselle', help ? 'Il punto segna dove si arriva con una mossa.' : 'Tocca o trascina per colorare; tocca di nuovo per cancellare.', 400, 400,
             '<button type="button" class="btn" data-p="cavallo">Cavallo</button><button type="button" class="btn" data-p="regina">Regina</button><button type="button" class="btn pieno" id="ok">Controlla</button><span role="status"></span>');
         const c = 45, x0 = 28, y0 = 8, boards = { cavallo: new Set(), regina: new Set() }, good = {};
         let piece = 'cavallo';
@@ -242,6 +298,8 @@ const GIOCHI = (() => {
             make('text', { x: x0 + (i + 0.5) * c, y: y0 + 8 * c + 17, 'text-anchor': 'middle' }, svg).textContent = 'ABCDEFGH'[i];
             make('text', { x: 12, y: y0 + (7.5 - i) * c + 4, 'text-anchor': 'middle' }, svg).textContent = i + 1;
         }
+        // with help, a dot where one move arrives
+        const dots = help ? cells.map((r, k) => make('circle', { cx: x0 + (k % 8 + 0.5) * c, cy: y0 + (7.5 - (k >> 3)) * c, r: 6, fill: '#1C2B3A', 'pointer-events': 'none' }, svg)) : [];
         const figures = { cavallo: make('g', {}, svg), regina: make('g', {}, svg) }, foot = [x0 + 1.5 * c, y0 + 7 * c - 3];
         actor(figures.cavallo, 'cavallo', 64);
         actor(figures.regina, 'persona3', 56);
@@ -250,7 +308,8 @@ const GIOCHI = (() => {
         for (const f of Object.values(figures)) { stand(f, ...foot); f.style.pointerEvents = 'none'; }
         const say = bar.querySelector('span');
         const paint = () => {
-            cells.forEach((r, k) => set(r, { fill: boards[piece].has(k) ? ((k % 8 + (k >> 3)) % 2 ? '#F26B4C' : '#DB4A30') : (k % 8 + (k >> 3)) % 2 ? '#EFDCA4' : '#BF9560' }));
+            cells.forEach((r, k) => set(r, { fill: colour(boards[piece].has(k), k % 8 + (k >> 3)) }));
+            dots.forEach((d, k) => set(d, { display: REACH[piece](k % 8 - 1, (k >> 3) - 1) ? '' : 'none' }));
             for (const n in figures) set(figures[n], { display: n === piece ? '' : 'none' });
             bar.querySelectorAll('[data-p]').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === piece));
         };
@@ -273,9 +332,9 @@ const GIOCHI = (() => {
             got.delete(9);    // the starting square: two moves can also bring back there
             const missing = [...want].filter(k => !got.has(k)).length, extra = [...got].filter(k => !want.has(k)).length;
             say.className = missing || extra ? '' : 'bene';
-            say.textContent = !missing && !extra ? 'Esatto!' : [missing && (missing === 1 ? 'ne manca 1' : `ne mancano ${missing}`), extra && (extra === 1 ? '1 è di troppo' : `${extra} sono di troppo`)].filter(Boolean).join(', ');
+            say.textContent = !missing && !extra ? 'Esatto!' : !help ? (missing && extra ? 'Non ancora.' : missing ? 'Ne manca qualcuna.' : 'Qualcuna è di troppo.') : [missing && (missing === 1 ? 'ne manca 1' : `ne mancano ${missing}`), extra && (extra === 1 ? '1 è di troppo' : `${extra} sono di troppo`)].filter(Boolean).join(', ');
             good[piece] = !missing && !extra;
-            if (good.cavallo && good.regina) done();
+            done(!!(good.cavallo && good.regina), ['cavallo', 'regina'].map(p => p + (good[p] ? ' giusto' : ' no')).join(', '));
         });
         paint();
     }
@@ -329,9 +388,11 @@ const GIOCHI = (() => {
 
     /* ---- Two Hermiones ---- */
 
-    function tempo(box) {
-        const { svg, q } = frame(box, 'L’orologio del castello', 'Muovi l’orologio avanti e indietro, e guarda chi c’è nel corridoio.', 400, 118,
-            '<input type="range" min="0" max="10" step="0.1" value="0" aria-label="Ora del castello, in secondi"><span><output></output> s</span>');
+    function tempo(box, done, help) {
+        const { svg, q } = help ? frame(box, 'L’orologio del castello', 'Muovi l’orologio avanti e indietro, e guarda chi c’è nel corridoio.', 400, 118,
+            '<input type="range" min="0" max="10" step="0.1" value="0" aria-label="Ora del castello, in secondi"><span><output></output> s</span>')
+            : frame(box, 'Segui Hermione', 'Falla camminare e tieni d’occhio l’orologio del castello.', 400, 118,
+                '<input type="range" min="0" max="20" step="0.1" value="0" aria-label="Passi di Hermione"><span>orologio: <output></output> s</span>');
         const X = s => 30 + s * 17, castle = make('g', { filter: 'url(#mano)' }, svg);
         make('rect', { x: 3, y: 4, width: 394, height: 80, fill: 'var(--mura)' }, castle);
         for (let i = 0; i < 7; i++) {
@@ -350,6 +411,14 @@ const GIOCHI = (() => {
         make('circle', { cy: -24, r: 27, fill: 'none', stroke: '#F07CC4', 'stroke-width': 1.8, 'stroke-dasharray': '2 7', 'stroke-linecap': 'round' }, b);
         const go = () => {
             const t = +q('input').value;
+            if (!help) {        // one Hermione, along her own walk
+                const back = t > 10;
+                set(a, { display: back ? 'none' : '' });
+                set(b, { display: back ? '' : 'none' });
+                stand(back ? b : a, X(t), 82 + Math.sin(t * 3) * 2);
+                q('output').textContent = num(back ? 20 - t : t);
+                return;
+            }
             stand(a, X(t), 82 + Math.sin(t * 3) * 2);
             stand(b, X(20 - t), 82 + Math.sin(t * 3) * 2);
             q('output').textContent = num(t);
@@ -360,9 +429,9 @@ const GIOCHI = (() => {
 
     /* ---- The belt ---- */
 
-    function fascia(box) {
-        const { svg, q, bar } = frame(box, 'Allunga la fascia', 'Aggiungi un pezzo di fascia. Poi prova a cambiare la sfera.', 400, 170,
-            '<label>pezzo in più</label><input type="range" min="0" max="6.3" step="0.1" value="0" aria-label="Lunghezza aggiunta, in metri"><span><output id="g1"></output> m</span><button type="button" class="btn" data-r="0.04">Arancia</button><button type="button" class="btn" data-r="0.11">Pallone</button><button type="button" class="btn" data-r="6371000">Terra</button><span>si alza di <output id="g2"></output> cm</span>');
+    function fascia(box, done, help) {
+        const { svg, q, bar } = frame(box, 'Allunga la fascia', 'Aggiungi un pezzo di fascia. Poi prova a cambiare la sfera.', 400, help ? 170 : 190,
+            '<label>pezzo in più</label><input type="range" min="0" max="6.3" step="0.1" value="0" aria-label="Lunghezza aggiunta, in metri"><span><output id="g1"></output> m</span><button type="button" class="btn" data-r="0.04">Arancia</button><button type="button" class="btn" data-r="0.11">Pallone</button>' + (help ? '<button type="button" class="btn" data-r="6371000">Terra</button><span>si alza di <output id="g2"></output> cm</span>' : ''));
         // each animal at its real size; the flea is there, but it is three millimetres tall
         const zoo = make('g', {}, svg);
         stand(actor(zoo, 'capra', 96), 333, 160);
@@ -373,9 +442,9 @@ const GIOCHI = (() => {
         const ground = make('path', { class: 'attore', filter: 'url(#mano)' }, svg), belt = make('path', { fill: 'none', stroke: '#F6DC3E', 'stroke-width': 7 }, svg);
         const gap = make('path', { stroke: RED, 'stroke-width': 2 }, svg);
         const k = 1.35;     // pixels for a centimetre
-        for (let c = 0; c <= 100; c += 20) { make('path', { d: `M34 ${150 - c * k}h6`, stroke: GREY }, svg); make('text', { x: 30, y: 154 - c * k, 'text-anchor': 'end' }, svg).textContent = c; }
-        make('text', { x: 44, y: 14 }, svg).textContent = 'cm';
-        let R = 6371000;
+        if (help) for (let c = 0; c <= 100; c += 20) { make('path', { d: `M34 ${150 - c * k}h6`, stroke: GREY }, svg); make('text', { x: 30, y: 154 - c * k, 'text-anchor': 'end' }, svg).textContent = c; }
+        if (help) make('text', { x: 44, y: 14 }, svg).textContent = 'cm';
+        let R = help ? 6371000 : 0.11;
         const go = () => {
             const L = +q('input').value, h = L / (2 * Math.PI) * 100, r = Math.min(R * 100 * k, 1e6), cx = 225, top = 150;
             const arc = d => `M${cx - Math.min(r + d, 170)} ${top + r - Math.sqrt(Math.max(0, (r + d) ** 2 - Math.min(r + d, 170) ** 2))}A${r + d} ${r + d} 0 0 1 ${cx + Math.min(r + d, 170)} ${top + r - Math.sqrt(Math.max(0, (r + d) ** 2 - Math.min(r + d, 170) ** 2))}`;
@@ -384,7 +453,7 @@ const GIOCHI = (() => {
             set(zoo, { display: R > 1 ? '' : 'none' });
             set(gap, { d: `M${cx} ${top}V${top - h * k}` });
             q('#g1').textContent = num(L);
-            q('#g2').textContent = num(h);
+            if (help) q('#g2').textContent = num(h);
             bar.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === R));
         };
         q('input').addEventListener('input', go);
@@ -394,9 +463,9 @@ const GIOCHI = (() => {
 
     /* ---- The path in the forest ---- */
 
-    function bosco(box) {
-        const { svg, q } = frame(box, 'Un giorno dopo l’altro', 'Cambia il giorno e guarda crescere il sentiero. Il topolino cammina sempre alla stessa velocità.', 400, 152,
-            '<button type="button" class="btn">Cammina</button><span>giorno</span><input type="range" min="1" max="7" step="1" value="1" aria-label="Giorno"><output id="g1"></output><span>tratti uguali: <output id="g2"></output></span>');
+    function bosco(box, done, help) {
+        const { svg, q } = frame(box, 'Un giorno dopo l’altro', (help ? 'Cambia il giorno e guarda crescere il sentiero.' : 'I primi tre giorni del sentiero.') + ' Il topolino cammina sempre alla stessa velocità.', 400, 152,
+            '<button type="button" class="btn">Cammina</button><span>giorno</span><input type="range" min="1" max="' + (help ? 7 : 3) + '" step="1" value="1" aria-label="Giorno"><output id="g1"></output>' + (help ? '<span>tratti uguali: <output id="g2"></output></span>' : ''));
         const line = make('polyline', { class: 'incantato', fill: 'none', 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, svg);
         stand(actor(svg, 'coniglio', 46), 19, 141);
         stand(actor(svg, 'scuola', 62), 371, 143);
@@ -429,7 +498,7 @@ const GIOCHI = (() => {
             walk();
             set(line, { points: p.map(a => a.map(v => v.toFixed(1)).join(',')).join(' '), 'stroke-width': n > 5 ? 1.2 : 2.4 });
             q('#g1').textContent = n;
-            q('#g2').textContent = 4 ** (n - 1);
+            if (help) q('#g2').textContent = 4 ** (n - 1);
         };
         q('input').addEventListener('input', go);
         go();
@@ -438,7 +507,7 @@ const GIOCHI = (() => {
 
     /* ---- The bear on a very small planet ---- */
 
-    function orso(box) {
+    function orso(box, done, help) {
         const { svg, q, bar } = frame(box, 'Un pianeta piccolissimo', 'Qui un chilometro è tanto. Sposta la partenza e guarda dove arriva l’orso.', 400, 250,
             '<span>nord</span><input type="range" min="0" max="2.6" step="0.005" value="1" aria-label="Partenza, da nord a sud"><span>sud</span><span role="status"></span>');
         const d = 0.45, R = 105, cx = 200, cy = 125;
@@ -472,6 +541,7 @@ const GIOCHI = (() => {
             set(stand(bear, e[0] + 1, e[1] + 2), { opacity: e[2] < 0 ? 0.35 : 1 });
             set(label, { x: p[0] - 18, y: p[1] + 16 });
             const gap = Math.hypot(Math.sin(a) * (Math.cos(turn) - 1), Math.sin(a) * Math.sin(turn)) / d;
+            if (!help) return;
             say.className = gap < 0.05 ? 'bene' : '';
             say.textContent = gap < 0.05 ? 'È tornato in P!' : `Arriva a ${num(gap, 2)} km da P.`;
         };
@@ -479,83 +549,205 @@ const GIOCHI = (() => {
         go();
     }
 
-    /* ---- Straightedge and compass ---- */
+    /* ---- Straightedge, set square and compass ---- */
+
+    // Where two shapes meet. A shape is { line: true, p: [two points] } or a circle, { p: [centre, a point] }
+    const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    function cross(s, t) {
+        if (s.line && t.line) {
+            const [[a, b], [c, d]] = s.p, [[e, f], [g, h]] = t.p, D = (a - c) * (f - h) - (b - d) * (e - g);
+            if (Math.abs(D) < 1e-6) return [];
+            const m = a * d - b * c, n = e * h - f * g;
+            return [[(m * (e - g) - (a - c) * n) / D, (m * (f - h) - (b - d) * n) / D]];
+        }
+        if (s.line) return cross(t, s);
+        const [c] = s.p, r = far(...s.p);
+        if (t.line) {
+            const m = foot(c, t.p), L = far(...t.p), u = [(t.p[1][0] - t.p[0][0]) / L, (t.p[1][1] - t.p[0][1]) / L], h2 = r * r - far(m, c) ** 2;
+            if (h2 < -1e-6) return [];
+            const h = Math.sqrt(Math.max(0, h2));
+            return [[m[0] + u[0] * h, m[1] + u[1] * h], [m[0] - u[0] * h, m[1] - u[1] * h]];
+        }
+        const [e] = t.p, q = far(...t.p), D = far(c, e);
+        if (D < 1e-9 || D > r + q + 1e-6 || D < Math.abs(r - q) - 1e-6) return [];
+        const k = (r * r - q * q + D * D) / (2 * D), h = Math.sqrt(Math.max(0, r * r - k * k)), u = [(e[0] - c[0]) / D, (e[1] - c[1]) / D];
+        return [[c[0] + u[0] * k - u[1] * h, c[1] + u[1] * k + u[0] * h], [c[0] + u[0] * k + u[1] * h, c[1] + u[1] * k - u[0] * h]];
+    }
+    function foot(p, [a, b]) {      // of the perpendicular from p
+        const L = far(a, b), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], k = (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+        return [a[0] + u[0] * k, a[1] + u[1] * k];
+    }
+
+    // √3 written inside a drawing
+    const root3 = (parent, x, y, color, k = 1) => {
+        const g = make('g', { transform: `translate(${x} ${y}) scale(${k})` }, parent);
+        make('path', { d: 'M-10 1l2.5 -1.5l3 6l4 -14h10', fill: 'none', stroke: color, 'stroke-width': 1.5 }, g);
+        make('text', { x: 1.5, y: 5.5, style: `font-size:13px;font-weight:700;fill:${color}` }, g).textContent = '3';
+        return g;
+    };
 
     function radice(box, done) {
-        const { svg, at, bar } = frame(box, 'Riga e compasso', '', 400, 300,
-            '<button type="button" class="btn" data-t="compasso">Compasso</button><button type="button" class="btn" data-t="riga">Riga</button><button type="button" class="btn" data-t="misura">Misura</button><button type="button" class="btn" id="undo">Annulla</button><span role="status"></span>');
-        const help = { compasso: 'Tocca il centro, poi un punto della circonferenza.', riga: 'Tocca due punti: la riga passa per entrambi.', misura: 'Tocca i due punti che secondo te distano √3.' };
-        const U = 80, A = [160, 150], B = [240, 150];
-        const text = box.querySelector('p'), say = bar.querySelector('span');
-        const back = make('g', {}, svg), front = make('g', {}, svg);
-        let shapes = [], first = null, tool = 'compasso', measure = null;
-        const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-        const cross = (s, t) => {
-            if (s.line && t.line) {
-                const [[a, b], [c, d]] = s.p, [[e, f], [g, h]] = t.p, D = (a - c) * (f - h) - (b - d) * (e - g);
-                if (Math.abs(D) < 1e-9) return [];
-                const m = a * d - b * c, n = e * h - f * g;
-                return [[(m * (e - g) - (a - c) * n) / D, (m * (f - h) - (b - d) * n) / D]];
-            }
-            if (s.line) return cross(t, s);
-            const [c] = s.p, r = near(...s.p);
-            if (t.line) {
-                const [p, q] = t.p, L = near(p, q), u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], k = (c[0] - p[0]) * u[0] + (c[1] - p[1]) * u[1];
-                const m = [p[0] + u[0] * k, p[1] + u[1] * k], h2 = r * r - near(m, c) ** 2;
-                if (h2 < -1e-6) return [];
-                const h = Math.sqrt(Math.max(0, h2));
-                return [[m[0] + u[0] * h, m[1] + u[1] * h], [m[0] - u[0] * h, m[1] - u[1] * h]];
-            }
-            const [e] = t.p, q = near(...t.p), D = near(c, e);
-            if (D < 1e-9 || D > r + q + 1e-6 || D < Math.abs(r - q) - 1e-6) return [];
-            const k = (r * r - q * q + D * D) / (2 * D), h = Math.sqrt(Math.max(0, r * r - k * k)), u = [(e[0] - c[0]) / D, (e[1] - c[1]) / D];
-            return [[c[0] + u[0] * k - u[1] * h, c[1] + u[1] * k + u[0] * h], [c[0] + u[0] * k + u[1] * h, c[1] + u[1] * k - u[0] * h]];
+        const { svg, bar } = frame(box, 'Riga, squadra e compasso', '', 400, 320,
+            ['compasso', 'riga', 'squadra', 'segna'].map(t => `<button type="button" class="btn" data-t="${t}">${t === 'segna' ? 'Segna ' + MAT.math(MAT.rad(3)) : t[0].toUpperCase() + t.slice(1)}</button>`).join('') +
+            '<button type="button" class="btn" id="undo">Annulla</button><button type="button" class="btn pieno" id="ok" disabled>Controlla</button><span role="status"></span>');
+        const help = {
+            compasso: ['Tocca il centro della circonferenza.', 'Ora un punto da cui passa.'],
+            riga: ['Tocca un punto.', 'Ora un altro: la riga passa per entrambi.'],
+            squadra: ['Tocca una linea.', 'Ora un punto: la perpendicolare passa di lì.'],
+            segna: ['Tocca il primo estremo del segmento.', 'Ora il secondo.']
         };
-        const points = () => {
-            const o = [A, B];
-            shapes.forEach((s, i) => shapes.slice(0, i).forEach(t => cross(s, t).forEach(p => { if (p[0] > -5 && p[0] < 405 && p[1] > -5 && p[1] < 305 && !o.some(q => near(p, q) < 0.5)) o.push(p); })));
-            return o;
-        };
-        function paint() {
-            back.innerHTML = front.innerHTML = '';
-            for (const s of shapes) {
-                if (s.line) {
-                    const [p, q] = s.p, L = near(p, q), u = [(q[0] - p[0]) / L * 900, (q[1] - p[1]) / L * 900];
-                    make('path', { d: `M${p[0] - u[0]} ${p[1] - u[1]}L${p[0] + u[0]} ${p[1] + u[1]}`, stroke: '#8E9499', 'stroke-width': 1.5 }, back);
-                } else make('circle', { cx: s.p[0][0], cy: s.p[0][1], r: near(...s.p), fill: 'none', stroke: '#8E9499', 'stroke-width': 1.5 }, back);
-            }
-            make('path', { d: `M${A}L${B}`, stroke: INK, 'stroke-width': 3.5 }, front);
-            make('text', { x: 200, y: 168, 'text-anchor': 'middle' }, front).textContent = '1';
-            if (measure) make('path', { d: `M${measure[0]}L${measure[1]}`, stroke: measure[2] ? GREEN : RED, 'stroke-width': 3.5 }, front);
-            for (const p of points()) make('circle', { cx: p[0], cy: p[1], r: p === first || (first && near(p, first) < 0.5) ? 8 : 4.5, fill: first && near(p, first) < 0.5 ? RED : INK }, front);
-            bar.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tool));
-            text.textContent = help[tool];
+        const W = 400, H = 320, U = 80, A = [160, 160], B = [240, 160], unit = { line: true, p: [A, B] };
+        const text = box.querySelector('p'), say = bar.querySelector('span'), ok = bar.querySelector('#ok');
+        const world = make('g', {}, svg), over = document.createElement('div');
+        over.className = 'lente';
+        over.innerHTML = '<button type="button" class="icon-btn" title="Ingrandisci" aria-label="Ingrandisci"><svg class="ic"><use href="#i-piu"/></svg></button><button type="button" class="icon-btn" title="Rimpicciolisci" aria-label="Rimpicciolisci"><svg class="ic"><use href="#i-meno"/></svg></button><button type="button" class="icon-btn" title="Vedi tutto" aria-label="Vedi tutto"><svg class="ic"><use href="#i-tutto"/></svg></button>';
+        const hold = document.createElement('div');
+        hold.className = 'con-lente';
+        svg.replaceWith(hold);
+        hold.append(svg, over);
+
+        // steps: what has been drawn, in order; the marked segment is one of them
+        let steps = [], first = null, tool = 'compasso', hover = null;
+        const view = { x: 0, y: 0, k: 1 };      // screen = world · k + (x, y)
+        const shapes = () => steps.filter(s => !s.mark), marked = () => steps.filter(s => s.mark).pop();
+        let known = [A, B];
+        function meet() {
+            known = [A, B];
+            const all = [unit, ...shapes()], add = p => { if (Math.hypot(p[0] - 200, p[1] - 160) < 1500 && !known.some(q => far(p, q) < 0.3)) known.push(p); };
+            all.forEach((s, i) => all.slice(0, i).forEach(t => cross(s, t).forEach(p => { if ((s !== unit && t !== unit) || inside(p)) add(p); })));
         }
+        // the segment is drawn only between its ends
+        const inside = p => p[0] > A[0] - 0.01 && p[0] < B[0] + 0.01;
+        const on = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+        const plane = ([x, y]) => [(x - view.x) / view.k, (y - view.y) / view.k];
+        const nearest = m => known.map(q => [q, far(q, m) * view.k]).sort((a, b) => a[1] - b[1])[0];
+        const wire = m => [unit, ...shapes().filter(s => s.line)].map(s => [s, (s === unit ? far(m, [clamp(m[0], A[0], B[0]), A[1]]) : far(m, foot(m, s.p))) * view.k]).sort((a, b) => a[1] - b[1])[0];
+        const ask = () => tool === 'squadra' && !first;     // a line is wanted, not a point
+        const pick = m => { const [what, d] = ask() ? wire(m) : nearest(m); return d < 20 ? what : null; };
+        const build = p => tool === 'squadra' ? { line: true, square: foot(p, first.p), p: [p, [p[0] - (first.p[1][1] - first.p[0][1]), p[1] + (first.p[1][0] - first.p[0][0])]] } : tool === 'segna' ? { mark: true, p: [first, p] } : { line: tool === 'riga', p: [first, p] };
+
+        function draw(s, color, width, dash) {
+            const k = view.k, style = { fill: 'none', stroke: color, 'stroke-width': width / k };
+            if (dash) style['stroke-dasharray'] = `${5 / k} ${4 / k}`;
+            if (s.mark) {
+                make('path', { d: `M${s.p[0]}L${s.p[1]}`, ...style }, world);
+                const [[a, b], [c, d]] = s.p, L = far(...s.p) || 1, side = Math.abs(c - a) > Math.abs(d - b) ? Math.sign(c - a) : Math.sign(b - d) || 1;
+                if (!dash) root3(world, a + (c - a) * 0.3 + (d - b) / L * 17 / k * side, b + (d - b) * 0.3 - (c - a) / L * 17 / k * side, color, 1 / k);
+            } else if (s.line) {
+                const [p, q] = s.p, L = far(p, q) || 1, u = [(q[0] - p[0]) / L * 4000, (q[1] - p[1]) / L * 4000];
+                make('path', { d: `M${p[0] - u[0]} ${p[1] - u[1]}L${p[0] + u[0]} ${p[1] + u[1]}`, ...style }, world);
+                if (s.square) {     // the little square of the right angle
+                    const [x, y] = s.square, a = Math.atan2(u[1], u[0]) * 180 / Math.PI;
+                    make('path', { d: `M0 ${8 / k}h${8 / k}v${-8 / k}`, transform: `translate(${x} ${y}) rotate(${a})`, ...style, 'stroke-dasharray': 'none' }, world);
+                }
+            } else make('circle', { cx: s.p[0][0], cy: s.p[0][1], r: far(...s.p), ...style }, world);
+        }
+        function paint() {
+            const k = view.k;
+            world.innerHTML = '';
+            set(world, { transform: `translate(${view.x} ${view.y}) scale(${k})` });
+            for (const s of shapes()) draw(s, s === first ? RED : '#8E9499', s === first ? 2.5 : 1.3);
+            make('path', { d: `M${A}L${B}`, stroke: first === unit ? RED : INK, 'stroke-width': 3.2 / k }, world);
+            make('text', { x: 200, y: 160 + 17 / k, 'text-anchor': 'middle', style: `font-size:${12 / k}px` }, world).textContent = '1';
+            if (ask() && hover) hover === unit ? make('path', { d: `M${A}L${B}`, stroke: RED, 'stroke-width': 3.2 / k }, world) : draw(hover, RED, 2.2);
+            const m = marked();
+            if (m) draw(m, m.good ? GREEN : RED, 3.2);
+            if (first && hover && !ask() && hover !== first) draw(build(hover), RED, 1.4, true);
+            for (const p of known) {
+                const hot = p === first || (p === hover && !ask());
+                make('circle', { cx: p[0], cy: p[1], r: (hot ? 6.5 : p === A || p === B ? 4.5 : 3.2) / k, fill: hot ? RED : ask() ? GREY : INK }, world);
+            }
+            bar.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tool));
+            bar.querySelector('#undo').disabled = !steps.length && !first;
+            ok.disabled = !m;
+            text.textContent = help[tool][first ? 1 : 0];
+        }
+        function tap(m) {
+            const p = pick(m);
+            if (!p || p === first) { first = null; return paint(); }
+            if (!first) { first = p; hover = null; return paint(); }
+            const s = build(p);
+            if (s.mark) steps = steps.filter(t => !t.mark);
+            steps.push(s);
+            first = hover = null;
+            say.textContent = '';
+            meet();
+            paint();
+        }
+
+        /* Moving the sheet of paper: drag, two fingers, buttons, pinch on the trackpad */
+        const fingers = new Map();
+        let start = null, moved = false, grip = null;
+        const zoom = (k, [x, y]) => { k = clamp(view.k * k, 0.25, 8) / view.k; view.x = x + (view.x - x) * k; view.y = y + (view.y - y) * k; view.k *= k; paint(); };
+        const two = () => { const [a, b] = [...fingers.values()]; return [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far(a, b)]; };
         svg.addEventListener('pointerdown', e => {
-            const m = at(e), p = points().map(q => [q, near(q, m)]).sort((a, b) => a[1] - b[1])[0];
-            if (p[1] > 22) { first = null; return paint(); }
-            if (!first) { first = p[0]; measure = null; say.textContent = ''; return paint(); }
-            if (near(first, p[0]) < 0.5) { first = null; return paint(); }
-            if (tool === 'misura') {
-                const L = near(first, p[0]) / U, ok = Math.abs(L - Math.sqrt(3)) < 1e-4;
-                measure = [first, p[0], ok];
-                say.className = ok ? 'bene' : '';
-                say.textContent = ok ? 'Distano √3!' : `Distano ${num(L, 2)}. √3 è circa 1,73.`;
-                if (ok) done();
-            } else shapes.push({ line: tool === 'riga', p: [first, p[0]] });
-            first = null;
+            svg.setPointerCapture(e.pointerId);
+            fingers.set(e.pointerId, on(e));
+            if (fingers.size === 1) { start = { at: on(e), x: view.x, y: view.y }; moved = false; } else { grip = two(); moved = true; }
+            e.preventDefault();
+        });
+        svg.addEventListener('pointermove', e => {
+            const p = on(e);
+            if (!fingers.size) {
+                const h = pick(plane(p));
+                if (h !== hover) { hover = h; paint(); }
+                return;
+            }
+            if (!fingers.has(e.pointerId)) return;
+            fingers.set(e.pointerId, p);
+            if (fingers.size === 2 && grip) {
+                const now = two();
+                view.x += now[0][0] - grip[0][0];
+                view.y += now[0][1] - grip[0][1];
+                zoom(now[1] / (grip[1] || 1), now[0]);
+                grip = now;
+            } else if (start && (moved || far(p, start.at) > 5)) {
+                moved = true;
+                view.x = start.x + p[0] - start.at[0];
+                view.y = start.y + p[1] - start.at[1];
+                svg.style.cursor = 'grabbing';
+                paint();
+            }
+        });
+        svg.addEventListener('pointerup', e => {
+            const p = on(e);
+            fingers.delete(e.pointerId);
+            svg.style.cursor = '';
+            if (!fingers.size) { if (!moved) tap(plane(p)); start = null; } else { start = null; grip = null; }
+        });
+        svg.addEventListener('pointercancel', e => { fingers.delete(e.pointerId); start = grip = null; });
+        svg.addEventListener('pointerleave', () => { if (hover && !fingers.size) { hover = null; paint(); } });
+        svg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.01), on(e)); }, { passive: false });
+        const [more, less, all] = over.children;
+        more.addEventListener('click', () => zoom(1.4, [W / 2, H / 2]));
+        less.addEventListener('click', () => zoom(1 / 1.4, [W / 2, H / 2]));
+        all.addEventListener('click', () => {       // the segment and every circle, with a margin
+            let x0 = A[0], x1 = B[0], y0 = A[1], y1 = A[1];
+            for (const s of shapes()) if (!s.line) { const [[x, y]] = s.p, r = far(...s.p); x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); }
+            view.k = clamp(Math.min((W - 50) / (x1 - x0), (H - 50) / (y1 - y0 || 1)), 0.25, 1);
+            view.x = W / 2 - (x0 + x1) / 2 * view.k;
+            view.y = H / 2 - (y0 + y1) / 2 * view.k;
             paint();
         });
-        bar.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { tool = b.dataset.t; first = null; paint(); }));
-        bar.querySelector('#undo').addEventListener('click', () => { shapes.pop(); first = measure = null; say.textContent = ''; paint(); });
+
+        bar.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { tool = b.dataset.t; first = hover = null; paint(); }));
+        bar.querySelector('#undo').addEventListener('click', () => { if (first) first = null; else steps.pop(); hover = null; say.textContent = ''; meet(); paint(); });
+        ok.addEventListener('click', () => {
+            const m = marked(), L = far(...m.p) / U;
+            m.good = Math.abs(L - Math.sqrt(3)) < 1e-4;
+            say.className = m.good ? 'bene' : '';
+            say.textContent = m.good ? 'Esatto!' : L < Math.sqrt(3) ? 'Non ancora: è troppo corto.' : 'Non ancora: è troppo lungo.';
+            done(m.good, 'segmento segnato');
+            paint();
+        });
         paint();
     }
 
     /* ---- Streets ---- */
 
-    function strade(box) {
+    function strade(box, done, help) {
         const { svg, at, bar } = frame(box, 'Percorri la città', 'Parti dal primo semaforo e trascina lungo le strade.', 400, 400,
-            '<span>strada percorsa: <output></output> m</span><button type="button" class="btn">Da capo</button>');
+            (help ? '<span>strada percorsa: <output></output> m</span>' : '') + '<button type="button" class="btn">Da capo</button>');
         const X = x => 55.1 + x * 28.9, Y = y => 345 - y * 28.9, start = [2, 2];
         stage(svg, 'strade', 400, 400);
         const line = make('polyline', { fill: 'none', stroke: RED, 'stroke-width': 5, 'stroke-linejoin': 'round' }, svg);
@@ -567,7 +759,7 @@ const GIOCHI = (() => {
             const before = path[path.length - 2], back = before && before[0] > x;
             sides.forEach((g, i) => set(g, { display: i === +!!back ? '' : 'none' }));
             stand(car, X(x), Y(y));
-            bar.querySelector('output').textContent = (path.length - 1) * 100;
+            if (help) bar.querySelector('output').textContent = (path.length - 1) * 100;
         };
         const go = e => {
             const [px, py] = at(e), gx = clamp((px - 55.1) / 28.9, 0, 10), gy = clamp((345 - py) / 28.9, 0, 10);
@@ -589,13 +781,19 @@ const GIOCHI = (() => {
 
     /* ---- Distance between words ---- */
 
-    function alfabeto(box) {
+    const letters = s => s.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+    function alfabeto(box, done, help) {
+        if (!help) {
+            const { bar } = frame(box, 'Lettere e numeri', 'Scrivi una parola: ecco i suoi numeri.', 400, 0, '<input type="text" value="SPAZIO" maxlength="12" aria-label="Parola" autocomplete="off" spellcheck="false"><output class="cifre"></output>');
+            const word = bar.querySelector('input'), go = () => { bar.querySelector('output').innerHTML = [...letters(word)].map(c => `<span><b>${c}</b>${c.charCodeAt(0) - 64}</span>`).join(''); };
+            word.addEventListener('input', go);
+            return go();
+        }
         const { bar } = frame(box, 'Misura le tue parole', 'Due parole qualsiasi, lunghe uguali.', 400, 0,
             '<input type="text" value="SPAZIO" maxlength="12" aria-label="Prima parola" autocomplete="off" spellcheck="false"><input type="text" value="ATTIMO" maxlength="12" aria-label="Seconda parola" autocomplete="off" spellcheck="false"><span>distanza: <output></output></span>');
         const [a, b] = bar.querySelectorAll('input'), out = bar.querySelector('output');
-        const plain = s => s.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
         const go = () => {
-            const p = plain(a), q = plain(b);
+            const p = letters(a), q = letters(b);
             out.textContent = !p || !q ? '…' : p.length !== q.length ? `${p.length} e ${q.length} lettere` : num([...p].reduce((s, c, i) => s + Math.abs(c.charCodeAt(0) - q.charCodeAt(i)) / 26 ** i, 0), 3);
         };
         a.addEventListener('input', go);
@@ -669,7 +867,7 @@ const GIOCHI = (() => {
             const win = good === tri.length;
             say.className = win ? 'bene' : '';
             say.textContent = win ? `Tutti acutangoli: ${good}!` : `acutangoli: ${good} su ${tri.length}`;
-            if (win && held < 0) done();
+            if (win && held < 0) done(true, `diviso in ${good}`);
         }
         svg.addEventListener('pointerdown', e => {
             const p = at(e);
@@ -699,5 +897,43 @@ const GIOCHI = (() => {
         paint();
     }
 
-    return { cubo, soccorso, cappelli, scacchi, mucche, tempo, fascia, bosco, orso, radice, strade, alfabeto, triangolo };
+    /* ---- Drawings of the solutions ---- */
+
+    const plain = (w, h) => make('svg', { class: 'tavola', viewBox: `0 0 ${w} ${h}` });
+    const disegni = {
+        cubo() {
+            const svg = plain(400, 170), s = 120, x = 80, y = 28;
+            for (const i of [0, 1]) make('rect', { x: x + i * s, y, width: s, height: s, class: 'faccia', fill: i ? '#7DA3A7' : '#A8D2E6', stroke: '#E4EEF3', 'stroke-width': 2 }, svg);
+            make('path', { d: `M${x} ${y + s}L${x + 2 * s} ${y}`, stroke: RED, 'stroke-width': 3 }, svg);
+            for (const [u, v, t] of [[x + s, y + s + 17, '20 cm'], [x + 2 * s + 27, y + s / 2 + 4, '10 cm']]) make('text', { x: u, y: v, 'text-anchor': 'middle' }, svg).textContent = t;
+            return svg;
+        },
+        scacchi() {
+            const svg = plain(400, 208), c = 22;
+            ['cavallo', 'regina'].forEach((piece, i) => {
+                const far = circle2(piece), x0 = 12 + i * 200, y0 = 4;
+                for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) make('rect', { x: x0 + x * c, y: y0 + (7 - y) * c, width: c, height: c, class: 'casella', fill: colour(far.has(y * 8 + x), x + y) }, svg);
+                make('circle', { cx: x0 + 1.5 * c, cy: y0 + 6.5 * c, r: 6, fill: '#1C2B3A' }, svg);
+                make('text', { x: x0 + 4 * c, y: y0 + 8 * c + 17, 'text-anchor': 'middle' }, svg).textContent = piece;
+            });
+            return svg;
+        },
+        radice() {
+            const svg = plain(400, 230), A = [160, 115], B = [240, 115], d = 80 * Math.sqrt(3) / 2;
+            for (const p of [A, B]) make('circle', { cx: p[0], cy: p[1], r: 80, fill: 'none', stroke: '#8E9499', 'stroke-width': 1.4 }, svg);
+            make('path', { d: `M${A}H${B[0]}`, stroke: INK, 'stroke-width': 3 }, svg);
+            make('path', { d: `M200 ${115 - d}V${115 + d}`, stroke: RED, 'stroke-width': 3 }, svg);
+            for (const p of [A, B, [200, 115 - d], [200, 115 + d]]) make('circle', { cx: p[0], cy: p[1], r: 4.5, fill: INK }, svg);
+            make('text', { x: 180, y: 131, 'text-anchor': 'middle' }, svg).textContent = '1';
+            root3(svg, 218, 90, RED);
+            return svg;
+        },
+        triangolo() {
+            const svg = plain(400, 225), [A, B, C] = CORNERS, [P, S, Q, V, O] = [[105.2, 215], [196.8, 215], [218.8, 126.8], [85.6, 141.6], [146.3, 155.8]];
+            for (const t of [[A, P, V], [B, Q, S], [O, P, S], [O, S, Q], [O, Q, C], [O, C, V], [O, V, P]]) make('path', { d: 'M' + t.map(p => p.join(' ')).join('L') + 'z', fill: 'var(--acute)', stroke: INK, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, svg);
+            return svg;
+        }
+    };
+
+    return { cubo, soccorso, cappelli, scacchi, mucche, tempo, fascia, bosco, orso, radice, strade, alfabeto, triangolo, disegni };
 })();

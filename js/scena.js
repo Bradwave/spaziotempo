@@ -271,6 +271,26 @@ const Scena = (() => {
     const sprites = new Image(), letters = new Image();
     const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
+    // The drawing is the heavy one: how much of it has arrived, from 0 to 1
+    let arrived = 0;
+    const picture = (async () => {
+        const src = 'imgs/disegno.webp';
+        try {
+            const answer = await fetch(src), size = +answer.headers.get('content-length'), reader = answer.body.getReader(), parts = [];
+            if (!answer.ok) throw new Error(answer.status);
+            for (let got = 0, part; !(part = await reader.read()).done;) {
+                parts.push(part.value);
+                got += part.value.length;
+                if (size) arrived = Math.min(1, got / size);
+            }
+            return await load(URL.createObjectURL(new Blob(parts, { type: 'image/webp' })));
+        } catch (e) {
+            return load(src);
+        } finally {
+            arrived = 1;
+        }
+    })();
+
     function shader(type, code) {
         const s = gl.createShader(type);
         gl.shaderSource(s, code);
@@ -290,7 +310,7 @@ const Scena = (() => {
     }
 
     async function init() {
-        const [img, zone, flow, luci] = await Promise.all(['disegno', 'zone', 'correnti', 'luci'].map(n => load(`imgs/${n}.webp`)));
+        const [img, zone, flow, luci] = await Promise.all([picture, ...['zone', 'correnti', 'luci'].map(n => load(`imgs/${n}.webp`))]);
         sprites.src = 'imgs/figure.webp';
         letters.src = 'imgs/lettere.webp';
         await Promise.all([sprites.decode(), letters.decode()]);
@@ -1440,7 +1460,8 @@ const Scena = (() => {
 
     return {
         W, H, cam, view, focus, calm, flyTo, toScreen, ring, start,
-        ready: init().then(() => { stage.classList.add('pronta'); }),
+        ready: init(), picture,
+        get arrived() { return arrived; },
         run: () => requestAnimationFrame(t => { before = t; frame(t); }),
         whole: (margins = false) => { whole = margins; flyTo(W / 2, H / 2, 1e6, 0.7); },
         night: (on, rgb, now) => { dark = on; paper = rgb; if (now) night = +on; },

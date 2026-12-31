@@ -14,6 +14,9 @@ const GIOCHI = (() => {
     }
     const set = (e, at) => { for (const k in at) e.setAttribute(k, at[k]); return e; };
 
+    // Where the pointer is, in the units of a drawing
+    const pointIn = (svg, e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
+
     // Title, one line of instructions, a drawing, a row of controls
     function frame(box, title, text, w, h, controls = '') {
         box.innerHTML = `<h3>${title}</h3><p>${text}</p>`;
@@ -23,10 +26,7 @@ const GIOCHI = (() => {
         bar.className = 'barra';
         bar.innerHTML = controls;
         box.append(bar);
-        const at = e => {
-            const r = svg.getBoundingClientRect();
-            return [(e.clientX - r.left) / r.width * w, (e.clientY - r.top) / r.height * h];
-        };
+        const at = e => pointIn(svg, e);
         const drag = (target, move) => {
             let on = false;
             target.addEventListener('pointerdown', e => { on = true; target.setPointerCapture(e.pointerId); move(...at(e)); e.preventDefault(); });
@@ -618,7 +618,7 @@ const GIOCHI = (() => {
         }
         // the segment is drawn only between its ends
         const inside = p => p[0] > A[0] - 0.01 && p[0] < B[0] + 0.01;
-        const on = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+        const on = e => pointIn(svg, e);
         const plane = ([x, y]) => [(x - view.x) / view.k, (y - view.y) / view.k];
         const nearest = m => known.map(q => [q, far(q, m) * view.k]).sort((a, b) => a[1] - b[1])[0];
         const wire = m => [unit, ...shapes().filter(s => s.line)].map(s => [s, (s === unit ? far(m, [clamp(m[0], A[0], B[0]), A[1]]) : far(m, foot(m, s.p))) * view.k]).sort((a, b) => a[1] - b[1])[0];

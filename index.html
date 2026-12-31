@@ -10,7 +10,8 @@
     <meta property="og:description" content="Una mappa illustrata da esplorare, con 14 problemi sullo spazio e sul tempo.">
     <meta property="og:image" content="https://bradwave.github.io/spaziotempo/imgs/mappa.jpg">
     <link rel="icon" type="image/svg+xml" href="imgs/favicon.svg">
-    <link rel="preload" as="image" href="imgs/disegno.webp">
+    <link rel="preload" as="image" href="imgs/anteprima.webp">
+    <link rel="preload" as="fetch" href="imgs/disegno.webp" crossorigin>
     <link rel="stylesheet" href="css/style.css">
     <script>
         // The first visit is always by day, whatever the other pages of the site use
@@ -25,6 +26,10 @@
                 <symbol id="i-taccuino" viewBox="0 0 24 24"><path d="M6 4h12v16H6zM6 8H4M6 12H4M6 16H4M10 9h5M10 13h5"/></symbol>
                 <symbol id="i-caso" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/><path d="M14.5 9.5l-1.5 3.5-3.5 1.5 1.5-3.5z" fill="currentColor"/></symbol>
                 <symbol id="i-tutto" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+                <symbol id="i-quadro" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 4"/></symbol>
+                <symbol id="i-esci" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+                <symbol id="i-grande" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></symbol>
+                <symbol id="i-piccolo" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l6.5-6.5M4 14h6v6M10 14l-6.5 6.5"/></symbol>
                 <symbol id="i-chiudi" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
                 <symbol id="i-prima" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></symbol>
                 <symbol id="i-dopo" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></symbol>
@@ -44,7 +49,8 @@
         <h1>SpazioTempo</h1>
         <nav><a href="https://bradwave.github.io/">bradwave.github.io</a></nav>
         <button type="button" class="icon-btn" id="b-caso" title="Portami in un posto a caso" aria-label="Portami in un posto a caso"><svg class="ic"><use href="#i-caso"/></svg></button>
-        <button type="button" class="icon-btn" id="b-tutto" title="Il disegno intero" aria-label="Il disegno intero" aria-pressed="false"><svg class="ic"><use href="#i-tutto"/></svg></button>
+        <button type="button" class="icon-btn" id="b-tutto" title="Il disegno intero" aria-label="Il disegno intero" aria-pressed="false"><svg class="ic"><use href="#i-quadro"/></svg></button>
+        <button type="button" class="icon-btn" id="b-schermo" title="Schermo intero" aria-label="Schermo intero" hidden><svg class="ic"><use href="#i-tutto"/></svg></button>
         <button type="button" class="icon-btn" id="b-notte" title="Giorno o notte" aria-label="Giorno o notte"><svg class="ic moon"><use href="#i-luna"/></svg><svg class="ic sun"><use href="#i-sole"/></svg></button>
         <button type="button" class="text-btn" id="b-taccuino" title="Taccuino" aria-expanded="false"><svg class="ic"><use href="#i-taccuino"/></svg><span>Taccuino</span></button>
     </header>
@@ -52,6 +58,7 @@
     <main id="scena" tabindex="0" aria-label="Mappa illustrata. Trascina per spostarti, usa più e meno per lo zoom.">
         <canvas id="disegno"></canvas>
         <canvas id="sopra"></canvas>
+        <svg id="segno" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 10h40L12 54h40z"/><circle cx="32" cy="32" r="6"/><g class="tratto"><path pathLength="1" d="M12 10h40L12 54h40z"/><circle pathLength="1" cx="32" cy="32" r="6"/></g></svg>
         <div id="segnavia"></div>
 
         <div id="zoom" class="hud">
@@ -67,7 +74,9 @@
 
     <aside id="foglio" aria-live="polite" hidden></aside>
 
-    <noscript><img src="imgs/mappa.jpg" alt="Mappa dei problemi sullo spazio e sul tempo" style="width:100%"></noscript>
+    <noscript><style>#segno { display: none; }</style><img src="imgs/mappa.jpg" alt="Mappa dei problemi sullo spazio e sul tempo" style="width:100%"></noscript>
+    <script src="js/dita.js"></script>
+    <script src="js/retino.js"></script>
     <script src="js/scena.js"></script>
     <script src="js/problemi.js"></script>
     <script src="js/soluzioni.js"></script>

@@ -64,6 +64,7 @@
         b.className = 'segnavia' + (p.segno[0] > 3600 ? ' destra' : p.segno[0] < 500 ? ' sinistra' : '') + (p.segno[1] < 300 ? ' sotto' : '');
         b.innerHTML = `${i + 1}<span>${p.titolo}</span>`;
         b.setAttribute('aria-label', `${i + 1}. ${p.titolo}`);
+        b.style.setProperty('--n', i);
         b.addEventListener('click', () => show(p.id));
         signs.append(b);
         return b;
@@ -132,6 +133,7 @@
             <div class="piede"><button type="button" class="btn" id="b-risolto"></button><button type="button" class="btn chiave" id="b-soluzione" data-lucchetto></button></div>
             <section id="soluzione" hidden></section></div>`;
         cover();
+        sheet.querySelectorAll('.corpo img').forEach(Retino.picture);
         answers(p, $('risposta'));
         if (p.gioco) play(p, isOpen('aiuti', id));
         solution(p);
@@ -153,9 +155,25 @@
         const box = $('gioco');
         stopToy = GIOCHI[p.gioco](box, (ok, what) => { if (!solved.has(p.id) || !ok) hand(p.id, what, ok); if (ok) solve(p); }, help) || null;
         if (p.aiuto) helpButton(p, help);
+        largeButton(box);
+    }
+    // The experiment takes all the room under the top strip
+    function largeButton(box) {
+        const b = document.createElement('button');
+        const label = () => {
+            const on = box.classList.contains('grande');
+            b.title = on ? 'Torna al problema' : 'Ingrandisci';
+            b.setAttribute('aria-label', b.title);
+            b.innerHTML = icon(on ? 'piccolo' : 'grande');
+        };
+        b.type = 'button';
+        b.className = 'icon-btn ingrandisci';
+        b.addEventListener('click', () => { box.classList.toggle('grande'); label(); });
+        label();
+        box.querySelector('h3').append(b);
     }
     function helpButton(p, help) {
-        const box = $('gioco'), title = box.querySelector('h3'), before = title.querySelector('button'), b = document.createElement('button');
+        const box = $('gioco'), title = box.querySelector('h3'), before = title.querySelector('.chiave'), large = title.querySelector('.ingrandisci'), b = document.createElement('button');
         if (before) before.remove();
         b.type = 'button';
         b.className = 'chiave';
@@ -168,7 +186,7 @@
             if (isOpen('aiuti', p.id)) return play(p, !help);
             askCode(b, title, p.id, got => got.aiuti && (play(p, true), solution(p), true));
         });
-        title.append(b);
+        large ? large.before(b) : title.append(b);
     }
 
     function solution(p) {
@@ -316,18 +334,15 @@
     const BY_DAY = TESORI.filter(t => !t.notte), BY_NIGHT = TESORI.filter(t => t.notte);
     const count = list => `${list.filter(t => found.has(t.id)).length}/${list.length}`;
 
-    const picture = new Image();
-    picture.src = 'imgs/disegno.webp';
     function thumb(t) {
         const c = document.createElement('canvas'), s = Math.max(t.r * 2.3, 90), k = 4096 / 4200;
         c.width = c.height = 160;
         if (t.notte) {
-            const show = () => c.getContext('2d').drawImage(Scena.portrait(t.id, t.at, Math.max(t.r * 3, 90), picture, 160), 0, 0);
-            Promise.all([picture, Scena.people].map(i => i.decode())).then(show).catch(() => { });
+            Promise.all([Scena.picture, Scena.people.decode()])
+                .then(([picture]) => c.getContext('2d').drawImage(Scena.portrait(t.id, t.at, Math.max(t.r * 3, 90), picture, 160), 0, 0)).catch(() => { });
             return c;
         }
-        const draw = () => c.getContext('2d').drawImage(picture, (Math.min(4200 - s, Math.max(0, t.at[0] - s / 2))) * k, Math.max(0, t.at[1] - s / 2) * k, s * k, s * k, 0, 0, 160, 160);
-        picture.complete ? draw() : picture.addEventListener('load', draw, { once: true });
+        Scena.picture.then(picture => c.getContext('2d').drawImage(picture, (Math.min(4200 - s, Math.max(0, t.at[0] - s / 2))) * k, Math.max(0, t.at[1] - s / 2) * k, s * k, s * k, 0, 0, 160, 160)).catch(() => { });
         return c;
     }
 
@@ -460,6 +475,22 @@
         Scena.whole(on);
     }
 
+    // iPhones cannot do it: better no button than one that does nothing
+    if (document.fullscreenEnabled) {
+        const b = $('b-schermo');
+        b.hidden = false;
+        b.addEventListener('click', () => {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else document.documentElement.requestFullscreen().catch(() => { });
+        });
+        document.addEventListener('fullscreenchange', () => {
+            const on = !!document.fullscreenElement;
+            b.title = on ? 'Esci da schermo intero' : 'Schermo intero';
+            b.setAttribute('aria-label', b.title);
+            b.innerHTML = icon(on ? 'esci' : 'tutto');
+        });
+    }
+
     // Day and night
     function light(now) {
         const root = document.documentElement, c = getComputedStyle(root).getPropertyValue('--bg').trim();
@@ -491,6 +522,8 @@
         Scena.flyTo(...places[i], 1.7);
     });
     addEventListener('keydown', e => {
+        const large = sheet.querySelector('.grande .ingrandisci');
+        if (e.key === 'Escape' && large) return large.click();
         if (e.key === 'Escape' && open) return close();
         if (e.key === 'Escape' && framed) return frame(false);
         if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -509,13 +542,24 @@
 
     refresh();
     Scena.run();
+    const preview = new Image();
+    preview.src = 'imgs/anteprima.webp';
+    const veil = Retino.map(stage, $('segno'), (ctx, cell) => {
+        const [x, y] = Scena.toScreen(0, 0), k = Scena.cam.z / cell;
+        if (preview.naturalWidth) ctx.drawImage(preview, x / cell, y / cell, Scena.W * k, Scena.H * k);
+    }, () => Scena.arrived);
+    const unveil = () => veil.open().then(() => stage.classList.add('pronta'));     // now the signs, one by one
     Scena.ready.then(() => {
+        unveil();
         const id = location.hash.slice(1);
         if (PROBLEMI.some(p => p.id === id)) show(id);
     }).catch(e => {
         console.error(e);
         // No WebGL: the still drawing follows the camera, the rest works the same
-        stage.classList.add('senza-gl', 'pronta');
+        stage.classList.add('senza-gl');
+        const still = new Image();
+        still.src = 'imgs/mappa.jpg';
+        still.decode().catch(() => { }).then(unveil);
         Scena.eachFrame(() => {
             const z = Scena.cam.z;
             stage.style.backgroundSize = `${Scena.W * z}px ${Scena.H * z}px`;

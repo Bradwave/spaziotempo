@@ -34,6 +34,7 @@
     --good-wash: #EDF6EC;
     --blue: #0F6CB8;
     --thumb: #A9ADB2;
+    --dots: #05080A;
     --mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
     --on-accent: #FFFFFF;
     --sign: #C22A12;
@@ -66,6 +67,7 @@
     --good-wash: #14281A;
     --blue: #5FAAF0;
     --thumb: #565C64;
+    --dots: #5F74AE;
     --on-accent: #111315;
     --acute: #1F3D27;
     --obtuse: #46211A;
@@ -255,7 +257,7 @@ a {
     position: relative;
     height: calc(100dvh - var(--bar));
     overflow: hidden;
-    background: #6BC7D2 url("data:image/webp;base64,UklGRpQBAABXRUJQVlA4IIgBAABQCACdASowABgAPu1gp02ppSOiMAgBMB2JbACdMvtCyQcjTxj1oKCK3zjwK2NiJ4I3XoZ03EHiP5us3mQcZHjYV0L9T82RQ5aCYPwA3RK+UPWjRkh1KSuS9m29bY3C+q5Jz+7xPrZDbpl8oDm0Bko+JIm+tJs7PabKI9ddWC2A28yoUlVNPamSxlQ8qDyeuLomI6+8Rh/wZafBIBTc+fCPb6Q08AXtpqp5RK0U2Ujd45zY9gaBNhnB4cQAEy6A5YitjL82FO4Prc8/zWKIbQRKpGYes4NzeEEhwXHXVtw3Mr+F9Xs+OpopRXm+2FwKVzjdTrb6AUMrJ4rvSyAIxJdwDlPo7ePZ9RUFL+s+6wPodWZRh2Igt//pL43ROgygRrL/67JTNsQdNq7MUp/tjL+DU5A9rgA5/fYsDU685QY1mPQ+ute+U4aH2sUHnRkg56ah2r6lnoWMet41pBH/V0IMo01zsUhJE5Z3i/VTmqK6ia9nLSKh9anfdgMa2QjJyNk6r0o2UHQgAA==") center / cover;
+    background: var(--bg);
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -272,12 +274,37 @@ a {
     inset: 0;
     width: 100%;
     height: 100%;
-    opacity: 0;
-    transition: opacity 0.5s;
 }
 
-#scena.pronta canvas {
-    opacity: 1;
+/* While it loads: the picture in dots, and the mark that a line draws as the picture arrives */
+.retino {
+    position: absolute;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+
+#segno {
+    position: absolute;
+    left: calc(50% - 3.75rem);
+    top: calc(50% - 3.75rem);
+    width: 7.5rem;
+    padding: 1.1rem;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+
+#segno .tratto {
+    stroke: var(--accent);
+    stroke-dasharray: 1;
+}
+
+#segno .tratto * {
+    stroke-dashoffset: 1;
 }
 
 #scena.senza-gl {
@@ -289,7 +316,7 @@ body:has(.senza-gl) .notturni {
     display: none;
 }
 
-[data-theme="dark"] #scena {
+[data-theme="dark"] #scena.senza-gl {
     background-color: #35457A;
     background-blend-mode: multiply;
 }
@@ -322,12 +349,13 @@ body:has(.senza-gl) .notturni {
     font: 700 0.64rem/1.25rem var(--mono);
     color: var(--sign-ink);
     box-shadow: 0 0 0 1.5px var(--sign-edge);
-    opacity: 0;
-    transition: opacity 0.4s 0.3s;
+    visibility: hidden;
 }
 
+/* one after the other, in the order of their numbers */
 .pronta .segnavia {
-    opacity: 1;
+    visibility: visible;
+    transition: visibility 0s calc(var(--n) * 45ms);
 }
 
 .segnavia:hover,
@@ -411,7 +439,6 @@ body:has(.senza-gl) .notturni {
     position: static;
     width: 28px;
     height: 28px;
-    opacity: 1;
 }
 
 #b-clessidra.indietro {
@@ -560,6 +587,18 @@ input[type="range"]::-moz-range-thumb {
     background: var(--accent);
 }
 
+/* With a finger the row takes the touch in place of its slider: see dita.js */
+@media (pointer: coarse) {
+    input[type="range"] {
+        pointer-events: none;
+    }
+
+    :has(> input[type="range"]),
+    :has(> input[type="range"]) > * {
+        touch-action: pan-y;
+    }
+}
+
 /* ---- Sheet: a problem, or the notebook ---- */
 
 #foglio {
@@ -613,6 +652,7 @@ input[type="range"]::-moz-range-thumb {
 
 .corpo {
     flex: 1;
+    position: relative;
     overflow: hidden auto;
     padding: 1.1rem 1.25rem 1.75rem;
     overscroll-behavior: contain;
@@ -895,6 +935,39 @@ math {
     color: var(--ink);
 }
 
+/* As large as the page allows */
+.gioco.grande {
+    position: fixed;
+    z-index: 6;
+    inset: calc(var(--bar) + 0.6rem) 0.6rem calc(0.6rem + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    background: var(--bg);
+}
+
+.gioco.grande > * {
+    flex: none;
+}
+
+.gioco.grande > .tavola,
+.gioco.grande > .con-lente {
+    flex: 1;
+    min-height: 0;
+}
+
+.gioco.grande .con-lente .tavola {
+    height: 100%;
+}
+
+.gioco.grande .barra {
+    justify-content: center;
+}
+
+.gioco.grande .barra input[type="range"] {
+    max-width: 24rem;
+}
+
 .gioco > p {
     margin: 0;
     padding: 0.1rem 0.85rem 0.5rem;
@@ -1042,6 +1115,21 @@ math {
     border: 1px solid transparent;
     background: none;
     font: 400 0.8rem var(--mono);
+}
+
+.gioco h3 .ingrandisci {
+    align-self: center;
+    margin: -0.4rem -0.5rem -0.4rem auto;
+}
+
+.gioco h3 .chiave + .ingrandisci {
+    margin-left: 0.5rem;
+}
+
+.gioco h3 .ingrandisci .ic {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
 }
 
 .gioco h3 .chiave:hover,

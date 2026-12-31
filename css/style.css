@@ -121,6 +121,11 @@ a {
     outline-offset: 2px;
 }
 
+/* No system colours: neither on what is touched nor on the words that are selected */
+html {
+    -webkit-tap-highlight-color: transparent;
+}
+
 ::selection {
     background: var(--accent);
     color: #fff;

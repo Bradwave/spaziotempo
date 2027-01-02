@@ -46,7 +46,7 @@ const Retino = (() => {
     // Over the map, until it is ready. progress() says how much of it has arrived: the ink and the line that draws the
     // mark follow it, never faster than INK. open() waits for them, and comes back when nothing is left
     function map(stage, mark, paint, progress) {
-        const INK = 950, OPEN = 850;
+        const INK = 780, OPEN = 700;
         const canvas = document.createElement('canvas'), cell = innerWidth < 600 ? 3 : 4;
         const step = screen(canvas, cell, () => stage.clientWidth, () => stage.clientHeight, (ctx, w, h) => paint(ctx, cell));
         const lines = mark.querySelectorAll('.tratto *');
@@ -77,7 +77,7 @@ const Retino = (() => {
     const seen = new Set();
     function picture(img) {
         if (calm || seen.has(img.src) || !img.offsetWidth) return;
-        const INK = 380, OPEN = 500;
+        const INK = 310, OPEN = 410;
         const canvas = document.createElement('canvas');
         canvas.className = 'retino';
         Object.assign(canvas.style, { left: img.offsetLeft + 'px', top: img.offsetTop + 'px' });
